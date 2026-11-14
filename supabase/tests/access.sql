@@ -10,8 +10,8 @@ select public.store_registration(
  '00000000-0000-4000-8000-000000000010',
  '{"type":"household","label":"Example Household","guardian":true,"address":{"line1":"123 Example Rd","line2":"","city":"","state":"","zip":""},
  "interests":[{"slug":"hospitality","text":""}],
- "primary":{"first":"Casey","last":"Example","email":"casey@example.invalid","phone":"","preference":"email","age":"adult","relationship":"Primary","interests":[{"slug":"outreach","text":""}]},
- "members":[{"first":"Riley","last":"Example","email":"","phone":"","preference":"","age":"minor","relationship":"Child","interests":[{"slug":"kids-youth","text":""}]},
+ "primary":{"first":"Casey","last":"Example","emergencyContact":{"name":"Sam Example","phone":"5155550100","email":""},"email":"casey@example.invalid","phone":"","preference":"email","age":"adult","relationship":"Primary","interests":[{"slug":"outreach","text":""}]},
+ "members":[{"first":"Riley","last":"Example","emergencyContact":{"name":"Sam Example","phone":"5155550100","email":""},"email":"","phone":"","preference":"","age":"minor","relationship":"Child","interests":[{"slug":"kids-youth","text":""}]},
  {"first":"Kelly","last":"Example","email":"","phone":"","preference":"","age":"adult","relationship":"Sibling","interests":[{"slug":"worship","text":""}]},
  {"first":"Jamie","last":"Example","email":"","phone":"","preference":"","age":"adult","relationship":"Parent","interests":[{"slug":"teaching","text":""}]}]}'::jsonb,
  repeat('a',64));
@@ -65,6 +65,9 @@ declare data jsonb := public.admin_registrations();
 begin
   if jsonb_array_length(data) <> 1
     or data #>> '{0,registration,interests,0,slug}' is distinct from 'hospitality'
+    or data #>> '{0,registration,primary,emergencyContact,name}' is distinct from 'Sam Example'
+    or data #>> '{0,registration,members,0,emergencyContact,phone}' is distinct from '5155550100'
+    or data #>> '{0,registration,members,1,emergencyContact,name}' is not null
     or data #>> '{0,registration,primary,interests,0,slug}' is distinct from 'outreach'
     or data #>> '{0,registration,members,0,interests,0,slug}' is distinct from 'kids-youth'
     or data #>> '{0,registration,members,1,interests,0,slug}' is distinct from 'worship'

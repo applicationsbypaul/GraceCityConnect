@@ -46,6 +46,8 @@ Put this project at the repository root and set **Settings → Pages → Source*
 
 ## Privacy and retention before launch
 
+- Emergency contacts are optional. A household can share one contact or list separate contacts. Ask for their permission before entering their information. Only approved administrators can view or export these details alongside registration records. Apply the emergency contact migration before deploying the updated submission function.
+
 - Confirm the church's public corrections and removal email address and retention period, then set `VITE_PRIVACY_EMAIL` and `VITE_RETENTION_DAYS` accordingly. The app requires them before enabling live intake.
 - Assign an administrator to review retention regularly. The app displays the configured period but does not schedule purges. An authorized database operator can delete expired rows with the following SQL after replacing 90 with the church's approved number of days. Deletion cascades to associated rows. Confirm the active record and backup retention separately.
 - Store CSV exports in approved restricted storage and delete copies on the same schedule. Confirm how the church verifies deletion requests and handles corrections. The dashboard deletes entire submissions, so coordinate member-only corrections or removals with the authorized database operator.

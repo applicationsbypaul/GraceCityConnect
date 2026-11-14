@@ -29,11 +29,11 @@ try {
     console.log('Phone preview is in demo mode. Use fictional information only.')
     console.log('Open the HTTPS link printed by Cloudflare. Press Ctrl+C to stop the preview.')
 
-    tunnel = spawn(executable, [
-      'tunnel',
-      '--url', `http://127.0.0.1:${port}`,
-      '--http-host-header', `localhost:${port}`,
-    ], { stdio: 'inherit' })
+    tunnel = spawn(
+      executable,
+      ['tunnel', '--url', `http://127.0.0.1:${port}`, '--http-host-header', `localhost:${port}`],
+      { stdio: 'inherit' },
+    )
 
     const [code, signal] = await once(tunnel, 'exit')
     if (!stopping && (code !== 0 || signal)) {
@@ -42,9 +42,11 @@ try {
   }
 } catch (error) {
   if (!stopping) {
-    console.error(error.code === 'ENOENT'
-      ? 'cloudflared was not found. Install it and reopen your terminal, then try again.'
-      : error.message)
+    console.error(
+      error.code === 'ENOENT'
+        ? 'cloudflared was not found. Install it and reopen your terminal, then try again.'
+        : error.message,
+    )
     process.exitCode = 1
   }
 } finally {
