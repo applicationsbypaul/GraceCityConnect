@@ -18,6 +18,14 @@ npm test
 npm run build
 ```
 
+## Test on your phone
+
+Install Cloudflare's tunnel tool once on Windows with `winget.exe install --id Cloudflare.cloudflared --exact`. Reopen your terminal after installing it so the new command is available.
+
+From the project folder, run `npm run test:phone` in Git Bash or `npm.cmd run test:phone` in PowerShell. The command starts Vite in demo mode and opens a Cloudflare Quick Tunnel. If port 5180 is in use, Vite selects the next available port and the tunnel uses that port automatically.
+
+Open the `https://…trycloudflare.com` link printed in the terminal on your phone. Anyone with the link can open the demo while it is running. Use fictional details and press Ctrl+C when you finish to stop the preview and tunnel.
+
 ## Set up staging
 
 1. Create a disposable Supabase project. Install the Supabase CLI, run `supabase login`, link to that staging project with `supabase link --project-ref YOUR_STAGING_REF`, and apply the migration with `supabase db push`. Run `supabase/tests/access.sql` as postgres on the empty staging database using the SQL Editor. The fixture rolls back and assumes there are no other registration records.

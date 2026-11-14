@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "test": "node --experimental-strip-types --test tests/*.test.mjs"
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "test:phone": "node scripts/test-phone.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.4",
