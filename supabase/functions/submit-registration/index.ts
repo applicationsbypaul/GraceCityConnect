@@ -1,0 +1,89 @@
+import { InvalidRegistration, validate } from '../_shared/validate.ts'
+
+const project = Deno.env.get('SUPABASE_URL')
+const legacy = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+const serverKey = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') || '{}').default || legacy
+const origin = Deno.env.get('REGISTRATION_ORIGIN')
+const hostname = origin ? new URL(origin).hostname : ''
+const secret = Deno.env.get('TURNSTILE_SECRET_KEY')
+const dedupeSecret = Deno.env.get('REGISTRATION_DEDUPE_SECRET')
+const maxBytes = 32768
+const encoder = new TextEncoder()
+class IntakeError extends Error {
+  constructor(public status: number, message: string) { super(message) }
+}
+
+async function rpc(name: string, body: unknown) {
+  const response = await fetch(project + '/rest/v1/rpc/' + name, {
+    method: 'POST', headers: {
+      apikey: serverKey, 'Content-Type': 'application/json',
+      ...(serverKey === legacy ? { Authorization: 'Bearer ' + legacy } : {}),
+    }, body: JSON.stringify(body), signal: AbortSignal.timeout(8000),
+  })
+  if (!response.ok) throw new Error('Database request failed')
+  return response
+}
+
+async function readBody(request: Request) {
+  if (!request.headers.get('content-type')?.startsWith('application/json')) throw new IntakeError(415,'Send a JSON registration.')
+  if (!request.body) throw new IntakeError(400,'Invalid registration.')
+  const reader = request.body.getReader()
+  const decoder = new TextDecoder('utf-8',{fatal:true})
+  let size = 0
+  let body = ''
+  try {
+    while (true) {
+      const {value,done} = await reader.read()
+      if (done) break
+      size += value.length
+      if (size > maxBytes) { await reader.cancel(); throw new IntakeError(413,'The registration is too large.') }
+      body += decoder.decode(value,{stream:true})
+    }
+    return JSON.parse(body + decoder.decode())
+  } catch (error) {
+    if (error instanceof IntakeError) throw error
+    throw new IntakeError(400,'Invalid registration.')
+  } finally { reader.releaseLock() }
+}
+
+Deno.serve(async request => {
+  const headers = new Headers({'Content-Type':'application/json','Cache-Control':'no-store','Vary':'Origin'})
+  if (origin && request.headers.get('origin') === origin) {
+    headers.set('Access-Control-Allow-Origin',origin)
+    headers.set('Access-Control-Allow-Methods','POST, OPTIONS')
+    headers.set('Access-Control-Allow-Headers','content-type, apikey')
+  }
+  const respond = (status: number, body: unknown) => new Response(JSON.stringify(body),{status,headers})
+  if (!headers.has('Access-Control-Allow-Origin')) return respond(403,{error:'Origin not allowed.'})
+  if (request.method === 'OPTIONS') return new Response(null,{status:204,headers})
+  if (request.method !== 'POST') return respond(405,{error:'Method not allowed.'})
+  if (!project || !serverKey || !secret || !dedupeSecret || dedupeSecret.length < 32) return respond(503,{error:'Registration is currently offline.'})
+  try {
+    const body = await readBody(request)
+    if (!body || typeof body.requestId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.requestId)) throw new IntakeError(400,'Invalid request.')
+    if (typeof body.token !== 'string' || !body.token || body.token.length > 2048) throw new IntakeError(400,'Complete the verification and try again.')
+    const registration = validate(body.registration)
+    const verification = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify',{
+      method:'POST', body:new URLSearchParams({secret,response:body.token}), signal:AbortSignal.timeout(8000),
+    })
+    if (!verification.ok) throw new Error('Verification provider failed')
+    const result = await verification.json()
+    if (result.success !== true || result.hostname !== hostname || result.action !== 'registration') throw new IntakeError(400,'Verification expired or failed. Please try again.')
+    const budget = await rpc('consume_registration_budget',{})
+    if (await budget.json() !== true) {
+      headers.set('Retry-After','60')
+      return respond(429,{error:'Too many requests. Wait a minute and try again.'})
+    }
+    const key = await crypto.subtle.importKey('raw',encoder.encode(dedupeSecret),{name:'HMAC',hash:'SHA-256'},false,['sign'])
+    const normalized = JSON.stringify(registration, (key, value) => key === 'interests' ? value.toSorted((a: {slug:string}, b: {slug:string}) => a.slug.localeCompare(b.slug)) : value)
+    const signature = await crypto.subtle.sign('HMAC',key,encoder.encode(normalized))
+    const fingerprint = Array.from(new Uint8Array(signature), byte=>byte.toString(16).padStart(2,'0')).join('')
+    await rpc('store_registration',{p_id:body.requestId,p_data:registration,p_dedupe:fingerprint})
+    return respond(202,{accepted:true})
+  } catch (error) {
+    if (error instanceof IntakeError) return respond(error.status,{error:error.message})
+    if (error instanceof InvalidRegistration) return respond(400,{error:error.message})
+    console.error('Registration handler dependency or storage error')
+    return respond(503,{error:'Registration is temporarily unavailable. Please try again.'})
+  }
+})
