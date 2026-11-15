@@ -26,6 +26,14 @@ From the project folder, run `npm run test:phone` in Git Bash or `npm.cmd run te
 
 Open the `https://…trycloudflare.com` link printed in the terminal on your phone. Anyone with the link can open the demo while it is running. Use fictional details and press Ctrl+C when you finish to stop the preview and tunnel.
 
+## Enable Geoapify address suggestions
+
+Create a free project at [Geoapify](https://myprojects.geoapify.com/), then add the key to `.env.local` as `VITE_GEOAPIFY_API_KEY`. Restrict the browser key to your testing and live website origins in Geoapify. For phone previews, use the current tunnel origin because it changes when you restart the tunnel.
+
+Restart Vite or `npm run test:phone`. Open **Mailing address**, click **Search for an address**, and choose a US street address from the suggestions. Check the filled fields and enter an apartment or suite as needed. The app sends only what you type into the separate search field to Geoapify. Manual entry remains available.
+
+For GitHub Pages, set `VITE_GEOAPIFY_API_KEY` as a repository or deployment environment variable and rebuild.
+
 ## Set up staging
 
 1. Create a disposable Supabase project. Install the Supabase CLI, run `supabase login`, link to that staging project with `supabase link --project-ref YOUR_STAGING_REF`, and apply the migration with `supabase db push`. Run `supabase/tests/access.sql` as postgres on the empty staging database using the SQL Editor. The fixture rolls back and assumes there are no other registration records.

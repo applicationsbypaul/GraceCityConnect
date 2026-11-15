@@ -1,4 +1,5 @@
 import type { Address, Person } from '../../supabase/functions/_shared/model'
+import { AddressSuggestions } from './AddressSuggestions'
 import { Field, PersonFields } from './fields'
 import { PrivacyNotice } from '../PrivacyNotice'
 
@@ -37,6 +38,7 @@ export function DetailsStep({
         <summary>
           Mailing address <span className="hint">(optional)</span>
         </summary>
+        <AddressSuggestions onSelect={setAddress} />
         <div className="fields">
           {addressFields.map(([key, title, max]) => (
             <Field
