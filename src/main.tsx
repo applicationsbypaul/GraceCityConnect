@@ -1,7 +1,8 @@
 import { createRoot } from 'react-dom/client'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Brand, People } from './brand'
-import { RegistrationForm, Privacy } from './registration'
+import { RegistrationForm } from './registration'
+import { PrivacyNotice } from './PrivacyNotice'
 import { demo, configured } from './storage'
 import './styles.css'
 
@@ -44,7 +45,7 @@ function App() {
         ) : route === 'privacy' ? (
           <>
             <Brand />
-            <Privacy />
+            <PrivacyNotice />
             <div className="return">
               <a href="#">← Back to welcome</a>
             </div>
