@@ -1,3 +1,6 @@
+import { AccountMenu } from './AccountMenu'
+import { memberAccounts } from './storage'
+
 export function Brand({ large = false }: { large?: boolean }) {
   return (
     <header className={'brand ' + (large ? 'brand-large' : '')}>
@@ -10,6 +13,7 @@ export function Brand({ large = false }: { large?: boolean }) {
           <div className="tagline">Restoring Lives and Rebuilding Communities</div>
         </div>
       </a>
+      {memberAccounts && <AccountMenu />}
     </header>
   )
 }

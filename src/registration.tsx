@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { FormEvent, MouseEvent } from 'react'
 import { Brand, People } from './brand'
 import type {
   EmergencyContact,
@@ -8,7 +8,8 @@ import type {
   Registration,
 } from '../supabase/functions/_shared/model'
 import { validate } from '../supabase/functions/_shared/validate'
-import { configured, demo, submit } from './storage'
+import { configured, demo, submit, memberAccounts, readClaim } from './storage'
+import type { RecordEntry } from './storage'
 import { DetailsStep } from './registration/DetailsStep'
 import { MembersStep, blankPerson } from './registration/MembersStep'
 import { InterestsStep } from './registration/InterestsStep'
@@ -16,9 +17,18 @@ import { EmergencyContactStep, blankContact } from './registration/EmergencyCont
 import { ReviewStep } from './registration/ReviewStep'
 import { Verification } from './registration/Verification'
 import { registrationSteps } from './registration/steps'
+import { validateStep } from './registration/validateStep'
 import type { DraftPerson, RegistrationStep } from './registration/steps'
 
-export function RegistrationForm({ type }: { type: Registration['type'] }) {
+export function RegistrationForm({
+  type,
+  initial,
+  onSaved,
+}: {
+  type: Registration['type']
+  initial?: RecordEntry
+  onSaved?: () => void
+}) {
   const household = type === 'household'
   const steps = registrationSteps(type)
   const [step, setStep] = useState<RegistrationStep>('details')
@@ -27,95 +37,148 @@ export function RegistrationForm({ type }: { type: Registration['type'] }) {
   const previousStep = steps[stepIndex - 1]
   const nextStep = steps[stepIndex + 1]
   const isReview = step === 'review'
-  const [shareContact, setShareContact] = useState(true)
+  const [shareContact, setShareContact] = useState(!initial)
   const [sharedContact, setSharedContact] = useState(blankContact)
-  const [contacts, setContacts] = useState<Record<string, EmergencyContact>>({})
-  const [primary, setPrimary] = useState(() => blankPerson(household ? 'Primary' : ''))
-  const [drafts, setDrafts] = useState<DraftPerson[]>([])
-  const [address, setAddress] = useState({ line1: '', line2: '', city: '', state: '', zip: '' })
-  const [interests, setInterests] = useState<Interest[]>([])
-  const [label, setLabel] = useState('')
+  const [contacts, setContacts] = useState<Record<string, EmergencyContact>>(() => {
+    const result: Record<string, EmergencyContact> = {}
+    if (initial) {
+      ;[initial.registration.primary, ...initial.registration.members].forEach((p, i) => {
+        if (p.emergencyContact) {
+          result[i === 0 ? 'primary' : String(i)] = p.emergencyContact
+        }
+      })
+    }
+    return result
+  })
+  const [primary, setPrimary] = useState(
+    () => initial?.registration.primary ?? blankPerson(household ? 'Primary' : ''),
+  )
+  const [memberDrafts, setMemberDrafts] = useState<DraftPerson[]>(
+    () => initial?.registration.members.map((person, i) => ({ id: String(i + 1), person })) ?? [],
+  )
+  const [address, setAddress] = useState(
+    initial?.registration.address ?? { line1: '', line2: '', city: '', state: '', zip: '' },
+  )
+  const [interests, setInterests] = useState<Interest[]>(initial?.registration.interests ?? [])
+  const [label, setLabel] = useState(initial?.registration.label ?? '')
   const [consent, setConsent] = useState(false)
   const [guardian, setGuardian] = useState(false)
   const [token, setToken] = useState('')
   const [error, setError] = useState('')
-  const [attempt, setAttempt] = useState(0)
+  const [verificationAttempt, setVerificationAttempt] = useState(0)
   const [requestId, setRequestId] = useState(() => crypto.randomUUID())
-  const [busy, setBusy] = useState(false)
-  const [done, setDone] = useState(false)
-  const heading = useRef<HTMLHeadingElement>(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isComplete, setIsComplete] = useState(false)
+  const headingRef = useRef<HTMLHeadingElement>(null)
   function updateMember(id: string, person: Person) {
-    setDrafts((rows) => rows.map((row) => (row.id === id ? { id, person } : row)))
+    setMemberDrafts((rows) => rows.map((row) => (row.id === id ? { id, person } : row)))
   }
-  const minors = drafts.some(({ person }) => person.age === 'minor')
-  const people = [{ id: 'primary', person: primary }, ...drafts]
-  const contactFor = (id: string) => (household && shareContact ? sharedContact : contacts[id])
-  const withContact = (id: string, p: Person): Person =>
-    isReview || step === 'emergencyContact' ? { ...p, emergencyContact: contactFor(id) } : p
+  const minors = memberDrafts.some(({ person }) => person.age === 'minor')
+  const people = [{ id: 'primary', person: primary }, ...memberDrafts]
+  const getEmergencyContact = (id: string) =>
+    household && shareContact ? sharedContact : contacts[id]
+  const withEmergencyContact = (id: string, p: Person): Person =>
+    isReview || step === 'emergencyContact'
+      ? { ...p, emergencyContact: getEmergencyContact(id) }
+      : p
   const registration: Registration = {
     type,
-    primary: withContact('primary', primary),
+    primary: withEmergencyContact('primary', primary),
     address,
     label,
     interests,
-    members: drafts.map(({ id, person }) => withContact(id, person)),
+    members: memberDrafts.map(({ id, person }) => withEmergencyContact(id, person)),
     consent,
     guardian: minors && guardian,
   }
-  function go(next: RegistrationStep) {
+  function goToStep(next: RegistrationStep) {
     setStep(next)
     setError('')
     setToken('')
   }
-  function edit(next: RegistrationStep) {
-    go(next)
+  function editStep(next: RegistrationStep) {
+    goToStep(next)
     setRequestId(crypto.randomUUID())
   }
   useEffect(() => {
-    heading.current?.focus()
+    headingRef.current?.focus()
     window.scrollTo(0, 0)
-  }, [step, done])
-  async function next(e: FormEvent) {
-    e.preventDefault()
-    if (busy) return
+  }, [step, isComplete])
+  async function handleNext(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (isSubmitting) {
+      return
+    }
     setError('')
     try {
       if (nextStep) {
-        validate({
-          ...registration,
-          consent: true,
-          guardian: minors,
-          members: step === 'details' ? [] : registration.members,
-        })
-        return go(nextStep.id)
+        validateStep(registration, step)
+        return goToStep(nextStep.id)
       }
       const clean = validate(registration)
-      setBusy(true)
-      await submit(clean, requestId, token)
-      setDone(true)
+      setIsSubmitting(true)
+      await submit(clean, requestId, token, initial?.id)
+      setIsComplete(true)
     } catch (err) {
       if (isReview) {
-        setAttempt((v) => v + 1)
+        setVerificationAttempt((v) => v + 1)
         setToken('')
       }
       setError(err instanceof Error ? err.message : 'Please try again.')
     } finally {
-      setBusy(false)
+      setIsSubmitting(false)
     }
   }
+  function handleReturnToHousehold(event: MouseEvent<HTMLAnchorElement>) {
+    event.preventDefault()
+    onSaved?.()
+  }
+
+  function getSubmitButtonLabel() {
+    if (isSubmitting) {
+      return 'Submitting…'
+    }
+    if (isReview) {
+      return initial ? 'Save changes' : 'Submit registration'
+    }
+    return nextStep?.id === 'review' ? 'Review registration →' : 'Next →'
+  }
+
   return (
     <>
       <Brand />
-      {done ? (
+      {isComplete ? (
         <section className="panel success">
           <div className="checkmark" aria-hidden="true">
             ✓
           </div>
-          <h1 ref={heading} tabIndex={-1}>
-            Registration received
+          <h1 ref={headingRef} tabIndex={-1}>
+            {initial ? 'Information updated' : 'Registration received'}
           </h1>
           <p>Thank you for helping keep our Grace City church family connected.</p>
-          <a href="#" className="button primary">
+          {!initial && memberAccounts && readClaim() && (
+            <>
+              <p>
+                Create an optional account to manage your information and household. Verify the
+                primary contact’s email within 24 hours, using this browser tab.
+              </p>
+              <a href="#member" className="button primary">
+                Create an account
+              </a>
+            </>
+          )}
+          {!initial && memberAccounts && !readClaim() && (
+            <p>
+              Contact the church office for help linking an account. An email address is needed to
+              manage your information online.
+            </p>
+          )}
+          {initial && (
+            <button type="button" className="primary" onClick={onSaved}>
+              Back to my household
+            </button>
+          )}
+          <a href="#" className="button outline">
             Back to welcome
           </a>
         </section>
@@ -136,13 +199,13 @@ export function RegistrationForm({ type }: { type: Registration['type'] }) {
           <div className="section-title">
             <People household={household} />
             <div>
-              <h1 ref={heading} tabIndex={-1}>
+              <h1 ref={headingRef} tabIndex={-1}>
                 {currentStep.title ?? currentStep.label}
               </h1>
               <p>{currentStep.description}</p>
             </div>
           </div>
-          <form onSubmit={next}>
+          <form onSubmit={handleNext}>
             {step === 'details' && (
               <DetailsStep
                 household={household}
@@ -157,12 +220,17 @@ export function RegistrationForm({ type }: { type: Registration['type'] }) {
             {step === 'members' && (
               <MembersStep
                 primary={primary}
-                members={drafts}
+                members={memberDrafts}
                 updateMember={updateMember}
                 addMember={() =>
-                  setDrafts((rows) => [...rows, { id: crypto.randomUUID(), person: blankPerson() }])
+                  setMemberDrafts((rows) => [
+                    ...rows,
+                    { id: crypto.randomUUID(), person: blankPerson() },
+                  ])
                 }
-                removeMember={(id) => setDrafts((rows) => rows.filter((row) => row.id !== id))}
+                removeMember={(id) =>
+                  setMemberDrafts((rows) => rows.filter((row) => row.id !== id))
+                }
               />
             )}
             {step === 'interests' && (
@@ -194,16 +262,18 @@ export function RegistrationForm({ type }: { type: Registration['type'] }) {
             {isReview && (
               <ReviewStep
                 registration={registration}
-                members={drafts}
+                members={memberDrafts}
                 people={people}
                 shareContact={shareContact}
-                contactFor={contactFor}
+                contactFor={getEmergencyContact}
                 minors={minors}
                 setConsent={setConsent}
                 setGuardian={setGuardian}
-                busy={busy}
-                edit={edit}
-                verification={!demo && configured && <Verification key={attempt} set={setToken} />}
+                busy={isSubmitting}
+                edit={editStep}
+                verification={
+                  !demo && configured && <Verification key={verificationAttempt} set={setToken} />
+                }
               />
             )}
             {error && (
@@ -213,30 +283,28 @@ export function RegistrationForm({ type }: { type: Registration['type'] }) {
             )}
             <div className="actions">
               {!previousStep ? (
-                <a href="#" className="button outline">
+                <a
+                  href={initial ? '#member' : '#'}
+                  className="button outline"
+                  onClick={initial ? handleReturnToHousehold : undefined}
+                >
                   ← Back
                 </a>
               ) : (
                 <button
                   type="button"
                   className="outline"
-                  disabled={busy}
-                  onClick={() => edit(previousStep.id)}
+                  disabled={isSubmitting}
+                  onClick={() => editStep(previousStep.id)}
                 >
                   ← Back
                 </button>
               )}
               <button
                 className="primary"
-                disabled={busy || (isReview && !demo && (!configured || !token))}
+                disabled={isSubmitting || (isReview && !demo && (!configured || !token))}
               >
-                {busy
-                  ? 'Submitting…'
-                  : isReview
-                    ? 'Submit registration'
-                    : nextStep?.id === 'review'
-                      ? 'Review registration →'
-                      : 'Next →'}
+                {getSubmitButtonLabel()}
               </button>
             </div>
           </form>

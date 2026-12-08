@@ -1,13 +1,17 @@
 import { createRoot } from 'react-dom/client'
 import { lazy, Suspense, useEffect, useState } from 'react'
+import type { MouseEvent } from 'react'
 import { Brand, People } from './brand'
 import { RegistrationForm } from './registration'
 import { PrivacyNotice } from './PrivacyNotice'
-import { demo, configured } from './storage'
+import { demo, configured, memberAccounts } from './storage'
+import { useMemberIdentity } from './memberSession'
 import './styles.css'
 
 const Admin = lazy(() => import('./admin'))
+const Member = lazy(() => import('./member'))
 function App() {
+  const identity = useMemberIdentity()
   const [route, setRoute] = useState(location.hash.slice(1))
   useEffect(() => {
     const update = () => {
@@ -18,17 +22,15 @@ function App() {
     return () => removeEventListener('hashchange', update)
   }, [])
   const registering = route === 'individual' || route === 'household'
-  const isWelcome = !registering && route !== 'admin' && route !== 'privacy'
+  const isWelcome = !registering && route !== 'admin' && route !== 'privacy' && route !== 'member'
+  function handleSkipToContent(event: MouseEvent<HTMLAnchorElement>) {
+    event.preventDefault()
+    document.getElementById('content')?.focus()
+  }
+
   return (
     <div className={isWelcome ? 'site site-welcome' : 'site'}>
-      <a
-        className="skip"
-        href="#content"
-        onClick={(event) => {
-          event.preventDefault()
-          document.getElementById('content')?.focus()
-        }}
-      >
+      <a className="skip" href="#content" onClick={handleSkipToContent}>
         Skip to content
       </a>
       {demo && <div className="notice">Demo · Use fictional information only</div>}
@@ -39,6 +41,10 @@ function App() {
         {route === 'admin' ? (
           <Suspense fallback={<p className="panel">Loading dashboard…</p>}>
             <Admin />
+          </Suspense>
+        ) : route === 'member' && memberAccounts ? (
+          <Suspense fallback={<p className="panel">Loading your account.</p>}>
+            <Member />
           </Suspense>
         ) : registering ? (
           <RegistrationForm key={route} type={route} />
@@ -88,8 +94,9 @@ function App() {
               ))}
             </div>
             <p className="welcome-privacy">
-              <span aria-hidden="true">◆</span> Only authorized church administrators can access
-              submitted information. <a href="#privacy">Privacy notice</a>
+              <span aria-hidden="true">◆</span> Your information is private. Approved church
+              administrators and a verified account owner can access their linked registration.{' '}
+              <a href="#privacy">Privacy notice</a>
             </p>
           </div>
         )}
@@ -97,6 +104,7 @@ function App() {
       <footer>
         <span>Grace City Church</span>
         <a href="#privacy">Privacy notice</a>
+        {memberAccounts && <a href="#member">{identity ? 'My household' : 'Member sign-in'}</a>}
         <a href="#admin">Admin sign-in</a>
       </footer>
     </div>

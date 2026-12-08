@@ -4,7 +4,7 @@ import type { DraftPerson } from './steps'
 import { Field } from './fields'
 import { InterestChips } from '../InterestChips'
 
-function Picker({
+export function MinistryInterestPicker({
   label,
   items,
   set,
@@ -37,7 +37,8 @@ function Picker({
       </div>
       {other && (
         <Field
-          label="Other interest (optional)"
+          label="Other interest"
+          required
           value={other.text}
           max={120}
           set={(text) => set(items.map((i) => (i.slug === 'other' ? { ...i, text } : i)))}
@@ -65,10 +66,11 @@ export function InterestsStep({
   return (
     <>
       <p className="hint">
-        All selections are optional. Sharing an interest carries no commitment to volunteer.
+        All selections are optional. If you select Other, describe your interest. Sharing an
+        interest carries no commitment to volunteer.
       </p>
       {!household && (
-        <Picker
+        <MinistryInterestPicker
           label="Your ministry interests"
           items={primary.interests}
           set={(items) => updatePerson('primary', { ...primary, interests: items })}
@@ -79,7 +81,11 @@ export function InterestsStep({
           <section className="member-card">
             <h2>Household interests</h2>
             <p>Choose activities your household is interested in together.</p>
-            <Picker label="Household interests" items={interests} set={setInterests} />
+            <MinistryInterestPicker
+              label="Household interests"
+              items={interests}
+              set={setInterests}
+            />
           </section>
           <h2 className="section-label">Individual interests</h2>
           {people.map(({ id, person }) => (
@@ -88,7 +94,7 @@ export function InterestsStep({
                 {nameOf(person)} <span className="hint">· {person.relationship}</span>
                 <InterestChips items={person.interests} />
               </summary>
-              <Picker
+              <MinistryInterestPicker
                 label={nameOf(person) + ' interests'}
                 items={person.interests}
                 set={(items) => updatePerson(id, { ...person, interests: items })}

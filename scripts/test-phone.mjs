@@ -21,7 +21,9 @@ try {
     server: { host: '127.0.0.1', port: 5180, strictPort: false },
   })
 
-  if (!stopping) await server.listen()
+  if (!stopping) {
+    await server.listen()
+  }
   if (!stopping) {
     const { port } = server.httpServer.address()
     const executable = process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared'

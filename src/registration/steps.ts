@@ -21,7 +21,9 @@ export function registrationSteps(type: Registration['type']) {
       title: household ? 'Household Registration' : 'Individual Registration',
     },
   ]
-  if (household) steps.push({ id: 'members', label: 'Family Members' })
+  if (household) {
+    steps.push({ id: 'members', label: 'Family Members' })
+  }
   steps.push(
     { id: 'interests', label: 'Ministry Interests' },
     { id: 'emergencyContact', label: 'Emergency Contact' },

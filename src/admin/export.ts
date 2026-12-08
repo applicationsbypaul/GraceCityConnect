@@ -32,7 +32,9 @@ export function exportRows(rows: RecordEntry[], filter: string) {
   ]
   for (const { id, created_at, registration: r } of rows) {
     for (const p of [r.primary, ...r.members]) {
-      if (filter && !p.interests.some((i) => i.slug === filter)) continue
+      if (filter && !p.interests.some((i) => i.slug === filter)) {
+        continue
+      }
       lines.push([
         id,
         created_at,

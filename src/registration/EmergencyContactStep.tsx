@@ -9,7 +9,7 @@ const contactFields = [
   ['phone', 'Phone', 'tel', 30],
   ['email', 'Email (optional)', 'email', 254],
 ] as const
-function EmergencyFields({
+export function EmergencyContactFields({
   title,
   contact,
   set,
@@ -72,14 +72,14 @@ export function EmergencyContactStep({
         </label>
       )}
       {household && shareContact ? (
-        <EmergencyFields
+        <EmergencyContactFields
           title="Everyone in your household"
           contact={sharedContact}
           set={setSharedContact}
         />
       ) : (
         people.map(({ id, person }) => (
-          <EmergencyFields
+          <EmergencyContactFields
             key={id}
             title={household ? nameOf(person) : 'Your emergency contact'}
             contact={contacts[id] ?? blankContact}

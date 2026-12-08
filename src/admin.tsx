@@ -20,15 +20,19 @@ export default function Admin() {
   const [factor, setFactor] = useState('')
   const [qr, setQr] = useState('')
   const [secret, setSecret] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [isBusy, setIsBusy] = useState(false)
   const [error, setError] = useState('')
   useEffect(() => {
-    if (demo) return
+    if (demo) {
+      return
+    }
     let unsubscribe: (() => void) | undefined
     let active = true
     void getClient()
       .then((client) => {
-        if (!active) return
+        if (!active) {
+          return
+        }
         const { data } = client.auth.onAuthStateChange((event) => {
           if (event === 'SIGNED_OUT') {
             setRows([])
@@ -46,21 +50,23 @@ export default function Admin() {
       unsubscribe?.()
     }
   }, [])
-  async function act(fn: () => Promise<void>, message: string) {
-    if (busy) return
-    setBusy(true)
+  async function runAction(action: () => Promise<void>, message: string) {
+    if (isBusy) {
+      return
+    }
+    setIsBusy(true)
     setError('')
     try {
-      await fn()
+      await action()
     } catch {
       setError(message)
     } finally {
-      setBusy(false)
+      setIsBusy(false)
     }
   }
   async function login(e: FormEvent) {
     e.preventDefault()
-    await act(async () => {
+    await runAction(async () => {
       if (demo) {
         setRows(await loadRecords())
         setStage('ready')
@@ -68,13 +74,19 @@ export default function Admin() {
       }
       const client = await getClient()
       const { error } = await client.auth.signInWithPassword({ email: email.trim(), password })
-      if (error) throw error
+      if (error) {
+        throw error
+      }
       setPassword('')
       try {
         const allowed = await client.rpc('admin_is_listed')
-        if (allowed.error || allowed.data !== true) throw new Error('Access denied')
+        if (allowed.error || allowed.data !== true) {
+          throw new Error('Access denied')
+        }
         const list = await client.auth.mfa.listFactors()
-        if (list.error) throw list.error
+        if (list.error) {
+          throw list.error
+        }
         const verified = list.data.totp[0]
         if (verified) {
           setFactor(verified.id)
@@ -85,13 +97,17 @@ export default function Admin() {
           (item) => item.factor_type === 'totp' && item.status === 'unverified',
         )) {
           const removed = await client.auth.mfa.unenroll({ factorId: pending.id })
-          if (removed.error) throw removed.error
+          if (removed.error) {
+            throw removed.error
+          }
         }
         const result = await client.auth.mfa.enroll({
           factorType: 'totp',
           friendlyName: 'Grace City Connect',
         })
-        if (result.error) throw result.error
+        if (result.error) {
+          throw result.error
+        }
         setFactor(result.data.id)
         setQr(result.data.totp.qr_code)
         setSecret(result.data.totp.secret)
@@ -104,13 +120,15 @@ export default function Admin() {
   }
   async function verify(e: FormEvent) {
     e.preventDefault()
-    await act(async () => {
+    await runAction(async () => {
       const client = await getClient()
       const result = await client.auth.mfa.challengeAndVerify({
         factorId: factor,
         code: code.trim(),
       })
-      if (result.error) throw result.error
+      if (result.error) {
+        throw result.error
+      }
       try {
         setRows(await loadRecords())
         setStage('ready')
@@ -125,7 +143,7 @@ export default function Admin() {
     }, 'Verification failed or dashboard access was denied.')
   }
   async function signOut() {
-    await act(async () => {
+    await runAction(async () => {
       setRows([])
       setStage('login')
       setPassword('')
@@ -134,7 +152,9 @@ export default function Admin() {
       setSecret('')
       if (!demo) {
         const result = await (await getClient()).auth.signOut({ scope: 'local' })
-        if (result.error) throw result.error
+        if (result.error) {
+          throw result.error
+        }
       }
     }, 'The dashboard was closed. The server could not confirm sign-out.')
   }
@@ -149,7 +169,7 @@ export default function Admin() {
             setEmail={setEmail}
             password={password}
             setPassword={setPassword}
-            busy={busy}
+            busy={isBusy}
             login={login}
           />
         )}
@@ -160,7 +180,7 @@ export default function Admin() {
             secret={secret}
             code={code}
             setCode={setCode}
-            busy={busy}
+            busy={isBusy}
             verify={verify}
             signOut={signOut}
           />

@@ -27,19 +27,23 @@ export async function searchAddresses(text: string, apiKey: string, signal: Abor
     signal,
     credentials: 'omit',
   })
-  if (!response.ok) throw new Error('Address search failed')
+  if (!response.ok) {
+    throw new Error('Address search failed')
+  }
   const data = (await response.json()) as { results: GeoapifyResult[] }
   return data.results
     .filter((result) => result.housenumber && result.street && result.place_id && result.formatted)
-    .map((result): AddressSuggestion => ({
-      id: result.place_id,
-      label: result.formatted,
-      address: {
-        line1: result.housenumber + ' ' + result.street,
-        line2: '',
-        city: result.city || result.town || result.village || '',
-        state: result.state_code || result.state || '',
-        zip: result.postcode || '',
-      },
-    }))
+    .map(
+      (result): AddressSuggestion => ({
+        id: result.place_id,
+        label: result.formatted,
+        address: {
+          line1: result.housenumber + ' ' + result.street,
+          line2: '',
+          city: result.city || result.town || result.village || '',
+          state: result.state_code || result.state || '',
+          zip: result.postcode || '',
+        },
+      }),
+    )
 }

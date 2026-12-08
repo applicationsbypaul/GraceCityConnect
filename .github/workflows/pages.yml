@@ -21,6 +21,7 @@ jobs:
       VITE_PRIVACY_EMAIL: ${{ vars.VITE_PRIVACY_EMAIL }}
       VITE_RETENTION_DAYS: ${{ vars.VITE_RETENTION_DAYS }}
       VITE_GEOAPIFY_API_KEY: ${{ vars.VITE_GEOAPIFY_API_KEY }}
+      VITE_MEMBER_ACCOUNTS: ${{ vars.VITE_MEMBER_ACCOUNTS }}
       VITE_DEMO_MODE: 'false'
     steps:
       - uses: actions/checkout@v4

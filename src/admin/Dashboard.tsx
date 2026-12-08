@@ -20,16 +20,18 @@ export function Dashboard({
   setFilters: (filters: DashboardFilters) => void
 }) {
   const { query, type, interest } = filters
-  const [view, setView] = useState('')
-  const [confirm, setConfirm] = useState(false)
+  const [expandedRegistrationId, setExpandedRegistrationId] = useState('')
+  const [isDeleteConfirmationOpen, setIsDeleteConfirmationOpen] = useState(false)
   const [status, setStatus] = useState('')
   const [rows, setRows] = useState(initialRows)
-  const [busy, setBusy] = useState(false)
+  const [isBusy, setIsBusy] = useState(false)
   const [error, setError] = useState('')
 
-  async function act(fn: () => Promise<void>, message: string) {
-    if (busy) return
-    setBusy(true)
+  async function runAction(fn: () => Promise<void>, message: string) {
+    if (isBusy) {
+      return
+    }
+    setIsBusy(true)
     setError('')
     setStatus('')
     try {
@@ -37,17 +39,17 @@ export function Dashboard({
     } catch {
       setError(message)
     } finally {
-      setBusy(false)
+      setIsBusy(false)
     }
   }
 
-  const matching = (items: Interest[]) => items.some((i) => i.slug === interest)
-  function filtered(list: RecordEntry[]) {
+  const matchesInterest = (items: Interest[]) => items.some((i) => i.slug === interest)
+  function filterRegistrations(list: RecordEntry[]) {
     const search = query.trim().toLocaleLowerCase()
     return list.filter(
       ({ registration: r }) =>
         (!type || r.type === type) &&
-        (!interest || [r.primary, ...r.members].some((p) => matching(p.interests))) &&
+        (!interest || [r.primary, ...r.members].some((p) => matchesInterest(p.interests))) &&
         (!search ||
           [
             r.label,
@@ -55,20 +57,38 @@ export function Dashboard({
           ].some((v) => v.toLocaleLowerCase().includes(search))),
     )
   }
-  const visible = filtered(rows)
-  const selected = rows.find((row) => row.id === view)
+  const visible = filterRegistrations(rows)
+  const selected = rows.find((row) => row.id === expandedRegistrationId)
   const selectedPeople = selected
     ? [selected.registration.primary, ...selected.registration.members]
     : []
-  async function remove() {
-    if (!selected || !confirm) return
-    await act(async () => {
-      await deleteRecord(view)
-      setRows((previous) => previous.filter((row) => row.id !== view))
-      setView('')
-      setConfirm(false)
+  async function handleDeleteRegistration() {
+    if (!selected || !isDeleteConfirmationOpen) {
+      return
+    }
+    await runAction(async () => {
+      await deleteRecord(expandedRegistrationId)
+      setRows((previous) => previous.filter((row) => row.id !== expandedRegistrationId))
+      setExpandedRegistrationId('')
+      setIsDeleteConfirmationOpen(false)
       setStatus('Registration deleted.')
     }, 'The registration could not be deleted. Refresh the list and try again.')
+  }
+
+  async function handleExport() {
+    await runAction(async () => {
+      const currentRecords = await loadRecords()
+      setRows(currentRecords)
+      const matchingRecords = filterRegistrations(currentRecords)
+      if (matchingRecords.length) {
+        exportRows(matchingRecords, interest)
+      }
+    }, 'Export failed. Confirm that your administrator session is still active.')
+  }
+
+  function toggleRegistration(id: string) {
+    setExpandedRegistrationId(id === expandedRegistrationId ? '' : id)
+    setIsDeleteConfirmationOpen(false)
   }
 
   return (
@@ -78,7 +98,7 @@ export function Dashboard({
           <h1>Admin Dashboard</h1>
           <p>Manage registrations and ministry interests.</p>
         </div>
-        <button className="outline compact" disabled={busy} onClick={signOut}>
+        <button className="outline compact" disabled={isBusy} onClick={signOut}>
           Sign out
         </button>
       </div>
@@ -132,18 +152,7 @@ export function Dashboard({
       </div>
       <div className="actions">
         <h2>Registrations</h2>
-        <button
-          className="outline"
-          disabled={busy || !visible.length}
-          onClick={() =>
-            void act(async () => {
-              const current = await loadRecords()
-              setRows(current)
-              const matches = filtered(current)
-              if (matches.length) exportRows(matches, interest)
-            }, 'Export failed. Confirm that your administrator session is still active.')
-          }
-        >
+        <button className="outline" disabled={isBusy || !visible.length} onClick={handleExport}>
           Export results as CSV
         </button>
       </div>
@@ -170,7 +179,7 @@ export function Dashboard({
                   <td>
                     {interest
                       ? [r.primary, ...r.members]
-                          .filter((p) => matching(p.interests))
+                          .filter((p) => matchesInterest(p.interests))
                           .map((p) => nameOf(p) + ' · ' + formatInterests(p.interests))
                           .join(' / ')
                       : new Date(created_at).toLocaleDateString()}
@@ -179,12 +188,9 @@ export function Dashboard({
                     <button
                       type="button"
                       className="outline compact"
-                      aria-expanded={id === view}
+                      aria-expanded={id === expandedRegistrationId}
                       aria-label={'View ' + (r.label || nameOf(r.primary))}
-                      onClick={() => {
-                        setView(id === view ? '' : id)
-                        setConfirm(false)
-                      }}
+                      onClick={() => toggleRegistration(id)}
                     >
                       View
                     </button>
@@ -234,20 +240,28 @@ export function Dashboard({
               )}
             </div>
           ))}
-          {confirm ? (
+          {isDeleteConfirmationOpen ? (
             <>
               <p>
                 This permanently deletes the registration and all associated people and interests.
               </p>
-              <button className="outline" disabled={busy} onClick={remove}>
+              <button className="outline" disabled={isBusy} onClick={handleDeleteRegistration}>
                 Confirm deletion
               </button>{' '}
-              <button className="outline" disabled={busy} onClick={() => setConfirm(false)}>
+              <button
+                className="outline"
+                disabled={isBusy}
+                onClick={() => setIsDeleteConfirmationOpen(false)}
+              >
                 Cancel
               </button>
             </>
           ) : (
-            <button className="outline" disabled={busy} onClick={() => setConfirm(true)}>
+            <button
+              className="outline"
+              disabled={isBusy}
+              onClick={() => setIsDeleteConfirmationOpen(true)}
+            >
               Delete registration
             </button>
           )}
