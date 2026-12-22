@@ -12,6 +12,7 @@ const addressFields = [
 ] as const
 
 export function DetailsStep({
+  accountEmail,
   household,
   primary,
   setPrimary,
@@ -20,6 +21,7 @@ export function DetailsStep({
   address,
   setAddress,
 }: {
+  accountEmail?: string
   household: boolean
   primary: Person
   setPrimary: (person: Person) => void
@@ -32,7 +34,7 @@ export function DetailsStep({
     <>
       <h2 className="section-label">{household ? 'Primary contact' : 'Your contact details'}</h2>
       <p className="hint">Enter an email address or mobile phone number.</p>
-      <PersonFields person={primary} set={setPrimary} primary />
+      <PersonFields person={primary} set={setPrimary} primary accountEmail={accountEmail} />
       {household && <Field label="Household name (optional)" value={label} set={setLabel} />}
       <details className="optional">
         <summary>

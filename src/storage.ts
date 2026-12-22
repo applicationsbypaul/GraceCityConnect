@@ -115,6 +115,13 @@ export async function submit(
   updateId?: string,
 ) {
   if (demo) {
+    const { demoAccount } = await import('./demoAccount')
+    if (
+      demoAccount.email &&
+      registration.primary.email.trim().toLowerCase() !== demoAccount.email.trim().toLowerCase()
+    ) {
+      throw new Error('The primary contact email must match your verified sign-in email.')
+    }
     if (updateId) {
       const row = sample.find((row) => row.id === updateId)
       if (!row) {
@@ -140,9 +147,12 @@ export async function submit(
     throw new Error('Registration is currently offline.')
   }
   let session: import('@supabase/supabase-js').Session | null = null
-  if (updateId) {
+  if (memberAccounts || updateId) {
     const client = await getMemberClient()
-    const { data } = await client.auth.getSession()
+    const { data, error } = await client.auth.getSession()
+    if (error) {
+      throw new Error('Please sign in again before saving.')
+    }
     session = data.session
   }
   if (updateId && !session) {

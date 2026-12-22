@@ -3,7 +3,7 @@ begin;
 insert into auth.users(id,email,email_confirmed_at) values
  ('00000000-0000-4000-8000-000000000101','casey@example.invalid',now()),
  ('00000000-0000-4000-8000-000000000102','other@example.invalid',now()),
- ('00000000-0000-4000-8000-000000000103','casey@example.invalid',null);
+ ('00000000-0000-4000-8000-000000000103','unverified@example.invalid',null);
 select set_config('test.registration', $json${
  "type":"household","label":"Example Household","consent":true,"guardian":true,
  "address":{"line1":"","line2":"","city":"","state":"","zip":""},"interests":[{"slug":"hospitality","text":""}],
@@ -24,11 +24,19 @@ do $$ begin
   begin perform public.claim_registration('00000000-0000-4000-8000-000000000110',repeat('b',64)); raise exception 'Anonymous claim accepted'; exception when insufficient_privilege then null; end;
 end $$;
 
+-- Match the unverified mailbox so this assertion specifically checks confirmation.
+reset role;
+update public.members set email='unverified@example.invalid'
+where submission_id='00000000-0000-4000-8000-000000000110' and position=0;
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000000103","aal":"aal1"}',true);
 do $$ begin
   begin perform public.claim_registration('00000000-0000-4000-8000-000000000110',repeat('b',64)); raise exception 'Unverified email accepted'; exception when insufficient_privilege then null; end;
 end $$;
+reset role;
+update public.members set email='casey@example.invalid'
+where submission_id='00000000-0000-4000-8000-000000000110' and position=0;
+set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000000102","aal":"aal1"}',true);
 do $$ begin
   if public.member_registrations()<>'[]'::jsonb then raise exception 'Other member can read'; end if;

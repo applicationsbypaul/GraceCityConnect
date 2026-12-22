@@ -1,6 +1,7 @@
 import { useRef, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Brand } from './brand'
+import { useMemberIdentity } from './memberSession'
 import type { RecordEntry } from './storage'
 import { configured, demo, submit } from './storage'
 import { nameOf } from '../supabase/functions/_shared/model'
@@ -22,9 +23,11 @@ export function MemberEditor({
   close: () => void
   saved: () => void
 }) {
+  const identity = useMemberIdentity()
   const originalPerson =
     index === 0 ? row.registration.primary : row.registration.members[index - 1]
-  const [person, setPerson] = useState(() => structuredClone(originalPerson))
+  const [personDraft, setPerson] = useState(() => structuredClone(originalPerson))
+  const person = index === 0 && identity ? { ...personDraft, email: identity.email } : personDraft
   const [consent, setConsent] = useState(false)
   const [guardian, setGuardian] = useState(false)
   const [token, setToken] = useState('')
@@ -69,7 +72,12 @@ export function MemberEditor({
         </p>
         <form onSubmit={handleSave}>
           <fieldset disabled={isSaving} className="person-editor-fields">
-            <PersonFields person={person} set={setPerson} primary={index === 0} />
+            <PersonFields
+              person={person}
+              set={setPerson}
+              primary={index === 0}
+              accountEmail={identity?.email}
+            />
             {index > 0 && person.age === 'adult' && (
               <label className="field">
                 Preferred contact method

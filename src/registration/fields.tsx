@@ -8,12 +8,14 @@ export function Field({
   required,
   max = 100,
   type = 'text',
+  readOnly = false,
 }: {
   label: string
   value: string
   set: (v: string) => void
   required?: boolean
   max?: number
+  readOnly?: boolean
   type?: string
 }) {
   return (
@@ -21,6 +23,7 @@ export function Field({
       {label}
       {required && <b className="required"> *</b>}
       <input
+        readOnly={readOnly}
         required={required}
         maxLength={max}
         type={type}
@@ -34,10 +37,12 @@ export function PersonFields({
   person,
   set,
   primary = false,
+  accountEmail,
 }: {
   person: Person
   set: (person: Person) => void
   primary?: boolean
+  accountEmail?: string
 }) {
   return (
     <>
@@ -96,7 +101,8 @@ export function PersonFields({
             label="Email"
             type="email"
             max={254}
-            value={person.email}
+            value={primary && accountEmail ? accountEmail : person.email}
+            readOnly={primary && Boolean(accountEmail)}
             set={(email) => set({ ...person, email })}
           />
           <Field
@@ -110,6 +116,7 @@ export function PersonFields({
       ) : (
         <p className="hint">The primary contact provides this information on the child's behalf.</p>
       )}
+      {primary && accountEmail && <p className="hint">Uses your verified sign-in email.</p>}
       {primary && (
         <label className="field">
           Preferred contact method

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, MouseEvent } from 'react'
 import { Brand, People } from './brand'
+import { useMemberIdentity } from './memberSession'
 import type {
   EmergencyContact,
   Interest,
@@ -29,6 +30,7 @@ export function RegistrationForm({
   initial?: RecordEntry
   onSaved?: () => void
 }) {
+  const identity = useMemberIdentity()
   const household = type === 'household'
   const steps = registrationSteps(type)
   const [step, setStep] = useState<RegistrationStep>('details')
@@ -50,9 +52,10 @@ export function RegistrationForm({
     }
     return result
   })
-  const [primary, setPrimary] = useState(
+  const [primaryDraft, setPrimary] = useState(
     () => initial?.registration.primary ?? blankPerson(household ? 'Primary' : ''),
   )
+  const primary = identity ? { ...primaryDraft, email: identity.email } : primaryDraft
   const [memberDrafts, setMemberDrafts] = useState<DraftPerson[]>(
     () => initial?.registration.members.map((person, i) => ({ id: String(i + 1), person })) ?? [],
   )
@@ -208,6 +211,7 @@ export function RegistrationForm({
           <form onSubmit={handleNext}>
             {step === 'details' && (
               <DetailsStep
+                accountEmail={identity?.email}
                 household={household}
                 primary={primary}
                 setPrimary={setPrimary}

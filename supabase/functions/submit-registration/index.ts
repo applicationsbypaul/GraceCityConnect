@@ -70,14 +70,17 @@ async function readBody(request: Request) {
   }
 }
 
-async function verifyUpdateOwner(request: Request, updateId: unknown): Promise<string | undefined> {
-  if (updateId === undefined) {
-    return undefined
-  }
-  if (typeof updateId !== 'string' || !/^[0-9a-f-]{36}$/i.test(updateId)) {
+async function verifyMember(request: Request, updateId: unknown) {
+  if (
+    updateId !== undefined &&
+    (typeof updateId !== 'string' || !/^[0-9a-f-]{36}$/i.test(updateId))
+  ) {
     throw new IntakeError(400, 'Invalid registration.')
   }
   const authorization = request.headers.get('authorization')
+  if (!authorization && updateId === undefined) {
+    return undefined
+  }
   if (!authorization?.startsWith('Bearer ')) {
     throw new IntakeError(401, 'Please sign in again.')
   }
@@ -90,10 +93,15 @@ async function verifyUpdateOwner(request: Request, updateId: unknown): Promise<s
     throw new IntakeError(401, 'Please sign in again.')
   }
   const user = await userResponse.json()
-  if (typeof user.id !== 'string' || !user.email_confirmed_at) {
+  if (
+    typeof user.id !== 'string' ||
+    typeof user.email !== 'string' ||
+    !user.email ||
+    !user.email_confirmed_at
+  ) {
     throw new IntakeError(401, 'Verify your email before saving.')
   }
-  return user.id
+  return { id: user.id as string, email: user.email.trim().toLowerCase() as string }
 }
 
 async function verifySubmissionChallenge(token: string) {
@@ -138,7 +146,7 @@ async function handleRegistration(request: Request) {
   }
   try {
     const body = await readBody(request)
-    const ownerId = await verifyUpdateOwner(request, body?.updateId)
+    const member = await verifyMember(request, body?.updateId)
     if (
       !body ||
       typeof body.requestId !== 'string' ||
@@ -150,6 +158,12 @@ async function handleRegistration(request: Request) {
       throw new IntakeError(400, 'Complete the verification and try again.')
     }
     const registration = validate(body.registration)
+    if (member && registration.primary.email.trim().toLowerCase() !== member.email) {
+      throw new IntakeError(
+        400,
+        'The primary contact email must match your verified sign-in email.',
+      )
+    }
     await verifySubmissionChallenge(body.token)
     const budget = await rpc('consume_registration_budget', {})
     if ((await budget.json()) !== true) {
@@ -172,10 +186,10 @@ async function handleRegistration(request: Request) {
     const fingerprint = Array.from(new Uint8Array(signature), (byte) =>
       byte.toString(16).padStart(2, '0'),
     ).join('')
-    if (ownerId) {
+    if (member && body.updateId) {
       const updated = await rpc('update_member_registration', {
         p_id: body.updateId,
-        p_user: ownerId,
+        p_user: member.id,
         p_data: registration,
         p_dedupe: fingerprint,
       })

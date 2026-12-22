@@ -78,7 +78,11 @@ function mock(t, options = {}) {
     if (name === 'user') {
       return options.authFailed
         ? new Response('', { status: 401 })
-        : Response.json({ id: 'verified-owner', email_confirmed_at: '2026-12-08' })
+        : Response.json({
+            id: 'verified-owner',
+            email: 'casey@example.invalid',
+            email_confirmed_at: '2026-12-08',
+          })
     }
     if (name === 'consume_registration_budget') {
       return Response.json(true)
@@ -144,4 +148,57 @@ test('invalid CAPTCHA prevents writes and receipt generation', async (t) => {
     calls.some((c) => c.name === 'store_registration' || c.name === 'issue_registration_claim'),
     false,
   )
+})
+
+for (const updateId of [undefined, id]) {
+  test(`signed-in ${updateId ? 'updates' : 'registrations'} reject a different primary email`, async (t) => {
+    const calls = mock(t)
+    const changed = structuredClone(registration)
+    changed.primary.email = 'typo@example.invalid'
+    const result = await handler(
+      request({ registration: changed, ...(updateId ? { updateId } : {}) }, 'Bearer session'),
+    )
+    assert.equal(result.status, 400)
+    assert.match((await result.json()).error, /primary contact.*sign-in email/i)
+    assert.equal(
+      calls.some(
+        (call) => call.name === 'store_registration' || call.name === 'update_member_registration',
+      ),
+      false,
+    )
+  })
+}
+
+test('signed-in households allow other adults to have different or blank emails', async (t) => {
+  mock(t)
+  const household = structuredClone(registration)
+  household.type = 'household'
+  household.primary.relationship = 'Primary'
+  household.primary.email = 'CASEY@example.invalid'
+  household.members = ['another@example.invalid', ''].map((email) => ({
+    ...registration.primary,
+    first: 'Other',
+    email,
+    preference: '',
+    relationship: 'Other',
+  }))
+  assert.equal((await handler(request({ registration: household }, 'Bearer session'))).status, 202)
+})
+
+test('an invalid session cannot create an anonymous registration instead', async (t) => {
+  const calls = mock(t, { authFailed: true })
+  assert.equal((await handler(request({}, 'Bearer expired'))).status, 401)
+  assert.equal(
+    calls.some((call) => call.name === 'store_registration'),
+    false,
+  )
+})
+
+test('anonymous registrations can still use a phone without an email', async (t) => {
+  mock(t)
+  const anonymous = structuredClone(registration)
+  anonymous.primary.email = ''
+  anonymous.primary.phone = '5635550100'
+  anonymous.primary.preference = 'phone'
+  assert.equal((await handler(request({ registration: anonymous }))).status, 202)
 })
