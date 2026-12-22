@@ -2,105 +2,111 @@ import { categories, relationships } from './model.ts'
 import type { EmergencyContact, Interest, Person, Registration } from './model.ts'
 
 export class InvalidRegistration extends Error {}
-const fail = (message: string): never => {
+const rejectRegistration = (message: string): never => {
   throw new InvalidRegistration(message)
 }
-function object(value: unknown): Record<string, unknown> {
+function readObject(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    return fail('Invalid registration.')
+    return rejectRegistration('Invalid registration.')
   }
   return value as Record<string, unknown>
 }
-function field(value: unknown, max: number, label: string, required = false): string {
-  if (typeof value !== 'string' || value.length > max || /[\u0000-\u001f\u007f]/.test(value)) {
-    return fail('Check the ' + label + ' field.')
+function readText(value: unknown, maxLength: number, label: string, required = false): string {
+  if (
+    typeof value !== 'string' ||
+    value.length > maxLength ||
+    /[\u0000-\u001f\u007f]/.test(value)
+  ) {
+    return rejectRegistration('Check the ' + label + ' field.')
   }
-  const clean = value.trim()
-  if (required && !clean) {
-    return fail('Enter ' + label + '.')
+  const trimmedValue = value.trim()
+  if (required && !trimmedValue) {
+    return rejectRegistration('Enter ' + label + '.')
   }
-  return clean
+  return trimmedValue
 }
-function interests(value: unknown): Interest[] {
+function readInterests(value: unknown): Interest[] {
   if (!Array.isArray(value) || value.length > categories.length) {
-    return fail('Check your ministry interests.')
+    return rejectRegistration('Check your ministry interests.')
   }
-  const selected = new Set<string>()
+  const selectedSlugs = new Set<string>()
   return value.map((item) => {
-    const i = object(item)
-    const slug = field(i.slug, 40, 'interest')
-    const text = field(i.text, 120, 'other interest', slug === 'other')
+    const interestData = readObject(item)
+    const slug = readText(interestData.slug, 40, 'interest')
+    const text = readText(interestData.text, 120, 'other interest', slug === 'other')
     if (
       !categories.some(([id]) => id === slug) ||
-      selected.has(slug) ||
+      selectedSlugs.has(slug) ||
       (text && slug !== 'other')
     ) {
-      return fail('Check your ministry interests.')
+      return rejectRegistration('Check your ministry interests.')
     }
-    selected.add(slug)
+    selectedSlugs.add(slug)
     return { slug, text }
   })
 }
-function validPhone(phone: string) {
+function isValidPhone(phone: string) {
   return /^\+?[\d ().-]+$/.test(phone) && /^\d{7,15}$/.test(phone.replace(/\D/g, ''))
 }
-function validEmail(email: string) {
+function isValidEmail(email: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
 }
-function emergencyContact(value: unknown): EmergencyContact | undefined {
+function readEmergencyContact(value: unknown): EmergencyContact | undefined {
   if (value == null) {
     return undefined
   }
-  const contact = object(value)
-  const name = field(contact.name, 160, 'emergency contact name')
-  const phone = field(contact.phone, 30, 'emergency contact phone')
-  const email = field(contact.email ?? '', 254, 'emergency contact email')
+  const contact = readObject(value)
+  const name = readText(contact.name, 160, 'emergency contact name')
+  const phone = readText(contact.phone, 30, 'emergency contact phone')
+  const email = readText(contact.email ?? '', 254, 'emergency contact email')
   if (!name && !phone && !email) {
     return undefined
   }
-  if (!name || !validPhone(phone)) {
-    return fail('Enter a name and valid phone number for each emergency contact you add.')
+  if (!name || !isValidPhone(phone)) {
+    return rejectRegistration(
+      'Enter a name and valid phone number for each emergency contact you add.',
+    )
   }
-  if (email && !validEmail(email)) {
-    return fail('Enter a valid emergency contact email address.')
+  if (email && !isValidEmail(email)) {
+    return rejectRegistration('Enter a valid emergency contact email address.')
   }
   return { name, phone, email }
 }
-function person(value: unknown, role: 'individual' | 'primary' | 'member'): Person {
-  const p = object(value)
-  const first = field(p.first, 80, 'a first name', true)
-  const last = field(p.last, 80, 'a last name', true)
-  const email = field(p.email, 254, 'email')
-  const phone = field(p.phone, 30, 'phone')
-  const preference = field(p.preference, 10, 'contact preference')
-  const relationship = field(p.relationship, 40, 'relationship')
-  const age = p.age
+function readPerson(value: unknown, role: 'individual' | 'primary' | 'member'): Person {
+  const personData = readObject(value)
+  const first = readText(personData.first, 80, 'a first name', true)
+  const last = readText(personData.last, 80, 'a last name', true)
+  const email = readText(personData.email, 254, 'email')
+  const phone = readText(personData.phone, 30, 'phone')
+  const preference = readText(personData.preference, 10, 'contact preference')
+  const relationship = readText(personData.relationship, 40, 'relationship')
+  const age = personData.age
   if (age !== 'adult' && age !== 'minor') {
-    return fail('Choose an age group.')
+    return rejectRegistration('Choose an age group.')
   }
   if (
     role === 'member'
       ? !relationships.includes(relationship)
       : relationship !== (role === 'primary' ? 'Primary' : '')
   ) {
-    return fail('Choose a valid relationship.')
+    return rejectRegistration('Choose a valid relationship.')
   }
   if (role !== 'member' && (age !== 'adult' || (!email && !phone))) {
-    return fail('An adult primary contact must provide email or phone.')
+    return rejectRegistration('An adult primary contact must provide email or phone.')
   }
   if (age === 'minor' && (email || phone || preference)) {
-    return fail('Remove personal contact details for minors.')
+    return rejectRegistration('Remove personal contact details for minors.')
   }
-  if (email && !validEmail(email)) {
-    return fail('Enter a valid email address.')
+  if (email && !isValidEmail(email)) {
+    return rejectRegistration('Enter a valid email address.')
   }
-  if (phone && !validPhone(phone)) {
-    return fail('Enter a valid phone number.')
+  if (phone && !isValidPhone(phone)) {
+    return rejectRegistration('Enter a valid phone number.')
   }
   if (preference && !((preference === 'email' && email) || (preference === 'phone' && phone))) {
-    return fail('Enter the contact detail that matches your preference.')
+    return rejectRegistration('Enter the contact detail that matches your preference.')
   }
-  const contact = emergencyContact(p.emergencyContact)
+  const contact = readEmergencyContact(personData.emergencyContact)
   return {
     first,
     last,
@@ -109,39 +115,45 @@ function person(value: unknown, role: 'individual' | 'primary' | 'member'): Pers
     preference,
     relationship,
     age,
-    interests: interests(p.interests),
+    interests: readInterests(personData.interests),
     ...(contact && { emergencyContact: contact }),
   }
 }
 export function validate(value: unknown): Registration {
-  const r = object(value)
-  const type = r.type
+  const registrationData = readObject(value)
+  const type = registrationData.type
   if (type !== 'individual' && type !== 'household') {
-    return fail('Choose a registration type.')
+    return rejectRegistration('Choose a registration type.')
   }
-  if (r.consent !== true || typeof r.guardian !== 'boolean') {
-    return fail('Confirm consent before submitting.')
+  if (registrationData.consent !== true || typeof registrationData.guardian !== 'boolean') {
+    return rejectRegistration('Confirm consent before submitting.')
   }
-  if (!Array.isArray(r.members) || r.members.length > 19) {
-    return fail('A household can include up to 20 people.')
+  if (!Array.isArray(registrationData.members) || registrationData.members.length > 19) {
+    return rejectRegistration('A household can include up to 20 people.')
   }
-  const members = r.members.map((m) => person(m, 'member'))
-  if (members.some((m) => m.age === 'minor') && !r.guardian) {
-    return fail('Confirm parent or guardian permission.')
+  const members = registrationData.members.map((m) => readPerson(m, 'member'))
+  if (members.some((m) => m.age === 'minor') && !registrationData.guardian) {
+    return rejectRegistration('Confirm parent or guardian permission.')
   }
-  const primary = person(r.primary, type === 'household' ? 'primary' : 'individual')
-  const label = field(r.label, 100, 'household name')
-  const selected = interests(r.interests)
-  if (type === 'individual' && (label || r.guardian || members.length || selected.length)) {
-    return fail('Check your individual registration.')
+  const primary = readPerson(
+    registrationData.primary,
+    type === 'household' ? 'primary' : 'individual',
+  )
+  const label = readText(registrationData.label, 100, 'household name')
+  const selectedInterests = readInterests(registrationData.interests)
+  if (
+    type === 'individual' &&
+    (label || registrationData.guardian || members.length || selectedInterests.length)
+  ) {
+    return rejectRegistration('Check your individual registration.')
   }
-  const a = object(r.address)
+  const addressData = readObject(registrationData.address)
   const address = {
-    line1: field(a.line1, 160, 'street address'),
-    line2: field(a.line2, 160, 'apartment'),
-    city: field(a.city, 80, 'city'),
-    state: field(a.state, 40, 'state'),
-    zip: field(a.zip, 20, 'postal code'),
+    line1: readText(addressData.line1, 160, 'street address'),
+    line2: readText(addressData.line2, 160, 'apartment'),
+    city: readText(addressData.city, 80, 'city'),
+    state: readText(addressData.state, 40, 'state'),
+    zip: readText(addressData.zip, 20, 'postal code'),
   }
   return {
     type,
@@ -149,8 +161,8 @@ export function validate(value: unknown): Registration {
     label,
     address,
     members,
-    interests: selected,
+    interests: selectedInterests,
     consent: true,
-    guardian: r.guardian,
+    guardian: registrationData.guardian,
   }
 }

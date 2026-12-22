@@ -3,13 +3,19 @@ import type { FormEvent } from 'react'
 import { Brand } from './brand'
 import { RegistrationForm } from './registration'
 import { Verification } from './registration/Verification'
-import { clearClaim, demo, getMemberClient, readClaim, sample } from './storage'
+import { clearClaim, demo, getMemberClient, readClaim } from './storage'
 import type { RecordEntry } from './storage'
-import { signOutMember, updateMemberIdentity } from './memberSession'
+import { signOutMember } from './memberSession'
 import { HouseholdCards } from './HouseholdCards'
 import { MemberEditor } from './MemberEditor'
-import { memberStorage } from './memberStorage'
-import { demoAccount, demoOwners } from './demoAccount'
+import { demoAccount } from './demoAccount'
+import {
+  loadMemberRegistrations,
+  refreshMemberIdentity,
+  requestSignInCode,
+  verifyMemberSignIn,
+  claimMemberRegistration,
+} from './memberOperations'
 
 window.addEventListener('grace-member-signed-out', () => demoAccount.signOut())
 
@@ -29,27 +35,9 @@ export default function Member() {
   const [rememberDevice, setRememberDevice] = useState(false)
 
   async function loadRegistrations() {
-    if (demo) {
-      const records = sample.filter((r) => demoOwners.get(r.id) === demoAccount.email)
-      setRecords(records)
-      demoAccount.save()
-      if (demoAccount.email) {
-        updateMemberIdentity(demoAccount.email, records)
-      }
-      return
-    }
-    const client = await getMemberClient()
-    const { data, error } = await client.rpc('member_registrations')
-    if (error) {
-      throw new Error(
-        'Could not load your information. Please sign in again or contact the church office.',
-      )
-    }
-    setRecords(data ?? [])
-    const { data: session } = await client.auth.getSession()
-    if (session.session) {
-      updateMemberIdentity(session.session.user.email ?? '', data ?? [])
-    }
+    const registrations = await loadMemberRegistrations()
+    setRecords(registrations)
+    await refreshMemberIdentity(registrations)
   }
 
   useEffect(() => {
@@ -113,6 +101,7 @@ export default function Member() {
       setCode('')
       setMessage('')
     }
+
     window.addEventListener('grace-member-signed-out', signedOut)
     return () => window.removeEventListener('grace-member-signed-out', signedOut)
   }, [])
@@ -135,11 +124,7 @@ export default function Member() {
   async function sendSignInCode() {
     await runAction(async () => {
       if (!demo) {
-        const client = await getMemberClient()
-        const { error } = await client.auth.signInWithOtp({
-          email: email.trim(),
-          options: { shouldCreateUser: true, captchaToken: turnstileToken },
-        })
+        const error = await requestSignInCode(email, turnstileToken)
         setTurnstileToken('')
         setVerificationAttempt((n) => n + 1)
         if (error) {
@@ -159,23 +144,7 @@ export default function Member() {
   }
   async function verifySignInCode() {
     await runAction(async () => {
-      memberStorage.choose(rememberDevice)
-      if (demo) {
-        if (code !== '123456') {
-          throw new Error('For this demo, enter 123456.')
-        }
-        demoAccount.signIn(email.trim().toLowerCase())
-      } else {
-        const client = await getMemberClient()
-        const { error } = await client.auth.verifyOtp({
-          email: email.trim(),
-          token: code.trim(),
-          type: 'email',
-        })
-        if (error) {
-          throw new Error('That code is invalid or expired. Try again or request a new code.')
-        }
-      }
+      await verifyMemberSignIn(email, code, rememberDevice)
       setIsSignedIn(true)
       setCode('')
       await loadRegistrations()
@@ -183,33 +152,7 @@ export default function Member() {
   }
   async function linkRegistration() {
     await runAction(async () => {
-      const receipt = readClaim()
-      if (!receipt) {
-        throw new Error(
-          'This browser no longer has the registration receipt. Contact the church office for help.',
-        )
-      }
-      if (demo) {
-        if (demoAccount.email !== receipt.email.toLowerCase()) {
-          throw new Error('Sign in with the primary contact’s email address.')
-        }
-        const owner = demoOwners.get(receipt.id)
-        if (owner && owner !== demoAccount.email) {
-          throw new Error('This registration is already linked.')
-        }
-        demoOwners.set(receipt.id, demoAccount.email)
-      } else {
-        const client = await getMemberClient()
-        const { error } = await client.rpc('claim_registration', {
-          p_id: receipt.id,
-          p_token: receipt.token,
-        })
-        if (error) {
-          throw new Error(
-            'Could not link this registration. Use the primary contact’s email within 24 hours of submitting, or contact the church office.',
-          )
-        }
-      }
+      await claimMemberRegistration(readClaim())
       clearClaim()
       await loadRegistrations()
       setMessage('Your registration is now linked to your account.')

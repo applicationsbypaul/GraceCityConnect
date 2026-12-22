@@ -20,7 +20,11 @@ custom instructions, capabilities and data to optimize ChatGPT for a more narrow
   Always keep hooks unconditional and before early returns.
 - Keep components cohesive. Extract components or reusable hooks only when it improves clarity;
   do not require abstractions or handlers for every trivial expression.
-- Remove genuinely unused code. Comments should explain why, not restate the code.
+- Favor Clean Code principles: one clear responsibility per function, consistent abstraction levels,
+  meaningful names, and minimal duplication. Treat these as judgment calls, not line-count rules.
+- Remove genuinely unused code. Add comments only for non-obvious constraints, security decisions,
+  browser limitations, or intentional recovery. Improve names or structure before explaining code;
+  omit narration, redundant comments, and commented-out code.
 
 ## Refactoring safeguards and verification
 

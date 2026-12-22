@@ -70,7 +70,48 @@ async function readBody(request: Request) {
   }
 }
 
-Deno.serve(async (request) => {
+async function verifyUpdateOwner(request: Request, updateId: unknown): Promise<string | undefined> {
+  if (updateId === undefined) {
+    return undefined
+  }
+  if (typeof updateId !== 'string' || !/^[0-9a-f-]{36}$/i.test(updateId)) {
+    throw new IntakeError(400, 'Invalid registration.')
+  }
+  const authorization = request.headers.get('authorization')
+  if (!authorization?.startsWith('Bearer ')) {
+    throw new IntakeError(401, 'Please sign in again.')
+  }
+  // Verify with Auth on every write; never trust a decoded browser JWT or body user ID.
+  const userResponse = await fetch(project + '/auth/v1/user', {
+    headers: { apikey: serverKey, Authorization: authorization },
+    signal: AbortSignal.timeout(8000),
+  })
+  if (!userResponse.ok) {
+    throw new IntakeError(401, 'Please sign in again.')
+  }
+  const user = await userResponse.json()
+  if (typeof user.id !== 'string' || !user.email_confirmed_at) {
+    throw new IntakeError(401, 'Verify your email before saving.')
+  }
+  return user.id
+}
+
+async function verifySubmissionChallenge(token: string) {
+  const verification = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+    method: 'POST',
+    body: new URLSearchParams({ secret, response: token }),
+    signal: AbortSignal.timeout(8000),
+  })
+  if (!verification.ok) {
+    throw new Error('Verification provider failed')
+  }
+  const result = await verification.json()
+  if (result.success !== true || result.hostname !== hostname || result.action !== 'registration') {
+    throw new IntakeError(400, 'Verification expired or failed. Please try again.')
+  }
+}
+
+async function handleRegistration(request: Request) {
   const headers = new Headers({
     'Content-Type': 'application/json',
     'Cache-Control': 'no-store',
@@ -97,29 +138,7 @@ Deno.serve(async (request) => {
   }
   try {
     const body = await readBody(request)
-    let ownerId: string | undefined
-    if (body?.updateId !== undefined) {
-      if (typeof body.updateId !== 'string' || !/^[0-9a-f-]{36}$/i.test(body.updateId)) {
-        throw new IntakeError(400, 'Invalid registration.')
-      }
-      const authorization = request.headers.get('authorization')
-      if (!authorization?.startsWith('Bearer ')) {
-        throw new IntakeError(401, 'Please sign in again.')
-      }
-      // Verify with Auth on every write; never trust a decoded browser JWT or body user ID.
-      const userResponse = await fetch(project + '/auth/v1/user', {
-        headers: { apikey: serverKey, Authorization: authorization },
-        signal: AbortSignal.timeout(8000),
-      })
-      if (!userResponse.ok) {
-        throw new IntakeError(401, 'Please sign in again.')
-      }
-      const user = await userResponse.json()
-      if (typeof user.id !== 'string' || !user.email_confirmed_at) {
-        throw new IntakeError(401, 'Verify your email before saving.')
-      }
-      ownerId = user.id
-    }
+    const ownerId = await verifyUpdateOwner(request, body?.updateId)
     if (
       !body ||
       typeof body.requestId !== 'string' ||
@@ -131,22 +150,7 @@ Deno.serve(async (request) => {
       throw new IntakeError(400, 'Complete the verification and try again.')
     }
     const registration = validate(body.registration)
-    const verification = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
-      method: 'POST',
-      body: new URLSearchParams({ secret, response: body.token }),
-      signal: AbortSignal.timeout(8000),
-    })
-    if (!verification.ok) {
-      throw new Error('Verification provider failed')
-    }
-    const result = await verification.json()
-    if (
-      result.success !== true ||
-      result.hostname !== hostname ||
-      result.action !== 'registration'
-    ) {
-      throw new IntakeError(400, 'Verification expired or failed. Please try again.')
-    }
+    await verifySubmissionChallenge(body.token)
     const budget = await rpc('consume_registration_budget', {})
     if ((await budget.json()) !== true) {
       headers.set('Retry-After', '60')
@@ -226,4 +230,6 @@ Deno.serve(async (request) => {
     console.error('Registration handler dependency or storage error')
     return respond(503, { error: 'Registration is temporarily unavailable. Please try again.' })
   }
-})
+}
+
+Deno.serve(handleRegistration)

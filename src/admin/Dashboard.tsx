@@ -43,18 +43,25 @@ export function Dashboard({
     }
   }
 
-  const matchesInterest = (items: Interest[]) => items.some((i) => i.slug === interest)
+  const matchesInterest = (items: Interest[]) => items.some((item) => item.slug === interest)
   function filterRegistrations(list: RecordEntry[]) {
     const search = query.trim().toLocaleLowerCase()
     return list.filter(
-      ({ registration: r }) =>
-        (!type || r.type === type) &&
-        (!interest || [r.primary, ...r.members].some((p) => matchesInterest(p.interests))) &&
+      ({ registration }) =>
+        (!type || registration.type === type) &&
+        (!interest ||
+          [registration.primary, ...registration.members].some((person) =>
+            matchesInterest(person.interests),
+          )) &&
         (!search ||
           [
-            r.label,
-            ...[r.primary, ...r.members].flatMap((p) => [nameOf(p), p.email, p.phone]),
-          ].some((v) => v.toLocaleLowerCase().includes(search))),
+            registration.label,
+            ...[registration.primary, ...registration.members].flatMap((person) => [
+              nameOf(person),
+              person.email,
+              person.phone,
+            ]),
+          ].some((value) => value.toLocaleLowerCase().includes(search))),
     )
   }
   const visible = filterRegistrations(rows)
@@ -104,16 +111,25 @@ export function Dashboard({
       </div>
       <div className="stats">
         {[
-          [rows.reduce((n, r) => n + 1 + r.registration.members.length, 0), 'People'],
-          [rows.filter((r) => r.registration.type === 'household').length, 'Households'],
           [
-            rows.filter((r) => r.registration.type === 'individual').length,
+            rows.reduce(
+              (count, registration) => count + 1 + registration.registration.members.length,
+              0,
+            ),
+            'People',
+          ],
+          [
+            rows.filter((registration) => registration.registration.type === 'household').length,
+            'Households',
+          ],
+          [
+            rows.filter((registration) => registration.registration.type === 'individual').length,
             'Individual registrations',
           ],
           [rows.length, 'Submissions'],
-        ].map(([n, label]) => (
+        ].map(([count, label]) => (
           <div key={label}>
-            <strong>{n}</strong>
+            <strong>{count}</strong>
             {label}
           </div>
         ))}
@@ -170,17 +186,21 @@ export function Dashboard({
               </tr>
             </thead>
             <tbody>
-              {visible.map(({ id, created_at, registration: r }) => (
+              {visible.map(({ id, created_at, registration }) => (
                 <tr key={id}>
-                  <td>{r.label || nameOf(r.primary)}</td>
+                  <td>{registration.label || nameOf(registration.primary)}</td>
                   <td>
-                    {r.type === 'household' ? `Household (${r.members.length + 1})` : 'Individual'}
+                    {registration.type === 'household'
+                      ? `Household (${registration.members.length + 1})`
+                      : 'Individual'}
                   </td>
                   <td>
                     {interest
-                      ? [r.primary, ...r.members]
-                          .filter((p) => matchesInterest(p.interests))
-                          .map((p) => nameOf(p) + ' · ' + formatInterests(p.interests))
+                      ? [registration.primary, ...registration.members]
+                          .filter((person) => matchesInterest(person.interests))
+                          .map(
+                            (person) => nameOf(person) + ' · ' + formatInterests(person.interests),
+                          )
                           .join(' / ')
                       : new Date(created_at).toLocaleDateString()}
                   </td>
@@ -189,7 +209,7 @@ export function Dashboard({
                       type="button"
                       className="outline compact"
                       aria-expanded={id === expandedRegistrationId}
-                      aria-label={'View ' + (r.label || nameOf(r.primary))}
+                      aria-label={'View ' + (registration.label || nameOf(registration.primary))}
                       onClick={() => toggleRegistration(id)}
                     >
                       View
@@ -214,28 +234,28 @@ export function Dashboard({
               <InterestChips items={selected.registration.interests} />
             </p>
           )}
-          {selectedPeople.map((p, i) => (
-            <div className="optional" key={i}>
-              <strong>{nameOf(p)}</strong>
+          {selectedPeople.map((person, index) => (
+            <div className="optional" key={index}>
+              <strong>{nameOf(person)}</strong>
               <p>
                 {[
-                  p.relationship,
-                  p.age,
-                  p.email,
-                  p.phone,
-                  p.preference && 'Prefers ' + p.preference,
+                  person.relationship,
+                  person.age,
+                  person.email,
+                  person.phone,
+                  person.preference && 'Prefers ' + person.preference,
                 ]
                   .filter(Boolean)
                   .join(' · ')}
               </p>
-              <InterestChips items={p.interests} />
-              {p.emergencyContact && (
+              <InterestChips items={person.interests} />
+              {person.emergencyContact && (
                 <p>
-                  <strong>Emergency contact</strong> · {p.emergencyContact.name} ·{' '}
-                  <a href={'tel:' + p.emergencyContact.phone.replace(/[^+\d]/g, '')}>
-                    {p.emergencyContact.phone}
+                  <strong>Emergency contact</strong> · {person.emergencyContact.name} ·{' '}
+                  <a href={'tel:' + person.emergencyContact.phone.replace(/[^+\d]/g, '')}>
+                    {person.emergencyContact.phone}
                   </a>
-                  {p.emergencyContact.email && <> · {p.emergencyContact.email}</>}
+                  {person.emergencyContact.email && <> · {person.emergencyContact.email}</>}
                 </p>
               )}
             </div>

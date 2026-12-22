@@ -25,12 +25,7 @@ export function HouseholdCards({
     if (!node) {
       return
     }
-    const cardWidth =
-      (node.firstElementChild as HTMLElement | null)?.offsetWidth ?? node.clientWidth
-    const visibleCardCount = Math.max(
-      1,
-      Math.round((node.clientWidth + cardGap) / (cardWidth + cardGap)),
-    )
+    const { visibleCardCount } = getCarouselLayout(node, cardGap)
     const count = Math.max(1, Math.ceil(people.length / visibleCardCount))
     const maxScrollLeft = node.scrollWidth - node.clientWidth
     setPaging({
@@ -51,12 +46,7 @@ export function HouseholdCards({
     if (!node) {
       return
     }
-    const cardWidth =
-      (node.firstElementChild as HTMLElement | null)?.offsetWidth ?? node.clientWidth
-    const visibleCardCount = Math.max(
-      1,
-      Math.round((node.clientWidth + cardGap) / (cardWidth + cardGap)),
-    )
+    const { cardWidth, visibleCardCount } = getCarouselLayout(node, cardGap)
     node.scrollTo({
       left: Math.min(
         page * visibleCardCount * (cardWidth + cardGap),
@@ -195,4 +185,11 @@ function PersonPreviewCard({ person, isPrimary, disabled, onUpdate }: PersonPrev
       </div>
     </li>
   )
+}
+
+function getCarouselLayout(track: HTMLUListElement, gap: number) {
+  const cardWidth =
+    (track.firstElementChild as HTMLElement | null)?.offsetWidth ?? track.clientWidth
+  const visibleCardCount = Math.max(1, Math.round((track.clientWidth + gap) / (cardWidth + gap)))
+  return { cardWidth, visibleCardCount }
 }

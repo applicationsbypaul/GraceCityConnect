@@ -8,18 +8,18 @@ import type { DashboardFilters } from './admin/Dashboard'
 import { SignInForm, VerificationForm } from './admin/SignInForms'
 import { loadRecords } from './admin/records'
 
-type Stage = 'login' | 'setup' | 'verify' | 'ready'
+type AuthenticationStage = 'login' | 'setup' | 'verify' | 'ready'
 
 export default function Admin() {
   const [filters, setFilters] = useState<DashboardFilters>({ query: '', type: '', interest: '' })
-  const [stage, setStage] = useState<Stage>('login')
-  const [rows, setRows] = useState<RecordEntry[]>([])
+  const [stage, setStage] = useState<AuthenticationStage>('login')
+  const [registrations, setRegistrations] = useState<RecordEntry[]>([])
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
-  const [factor, setFactor] = useState('')
-  const [qr, setQr] = useState('')
-  const [secret, setSecret] = useState('')
+  const [factorId, setFactorId] = useState('')
+  const [authenticatorQrCode, setAuthenticatorQrCode] = useState('')
+  const [authenticatorSecret, setAuthenticatorSecret] = useState('')
   const [isBusy, setIsBusy] = useState(false)
   const [error, setError] = useState('')
   useEffect(() => {
@@ -35,7 +35,7 @@ export default function Admin() {
         }
         const { data } = client.auth.onAuthStateChange((event) => {
           if (event === 'SIGNED_OUT') {
-            setRows([])
+            setRegistrations([])
             setStage('login')
           }
         })
@@ -64,11 +64,11 @@ export default function Admin() {
       setIsBusy(false)
     }
   }
-  async function login(e: FormEvent) {
-    e.preventDefault()
+  async function login(event: FormEvent) {
+    event.preventDefault()
     await runAction(async () => {
       if (demo) {
-        setRows(await loadRecords())
+        setRegistrations(await loadRecords())
         setStage('ready')
         return
       }
@@ -89,7 +89,7 @@ export default function Admin() {
         }
         const verified = list.data.totp[0]
         if (verified) {
-          setFactor(verified.id)
+          setFactorId(verified.id)
           setStage('verify')
           return
         }
@@ -108,9 +108,9 @@ export default function Admin() {
         if (result.error) {
           throw result.error
         }
-        setFactor(result.data.id)
-        setQr(result.data.totp.qr_code)
-        setSecret(result.data.totp.secret)
+        setFactorId(result.data.id)
+        setAuthenticatorQrCode(result.data.totp.qr_code)
+        setAuthenticatorSecret(result.data.totp.secret)
         setStage('setup')
       } catch (err) {
         await client.auth.signOut({ scope: 'local' })
@@ -118,38 +118,38 @@ export default function Admin() {
       }
     }, 'Sign-in failed. Check your credentials and ask the church to confirm your administrator access.')
   }
-  async function verify(e: FormEvent) {
-    e.preventDefault()
+  async function verify(event: FormEvent) {
+    event.preventDefault()
     await runAction(async () => {
       const client = await getClient()
       const result = await client.auth.mfa.challengeAndVerify({
-        factorId: factor,
+        factorId,
         code: code.trim(),
       })
       if (result.error) {
         throw result.error
       }
       try {
-        setRows(await loadRecords())
+        setRegistrations(await loadRecords())
         setStage('ready')
       } catch (err) {
         await client.auth.signOut({ scope: 'local' })
         throw err
       } finally {
         setCode('')
-        setQr('')
-        setSecret('')
+        setAuthenticatorQrCode('')
+        setAuthenticatorSecret('')
       }
     }, 'Verification failed or dashboard access was denied.')
   }
   async function signOut() {
     await runAction(async () => {
-      setRows([])
+      setRegistrations([])
       setStage('login')
       setPassword('')
       setCode('')
-      setQr('')
-      setSecret('')
+      setAuthenticatorQrCode('')
+      setAuthenticatorSecret('')
       if (!demo) {
         const result = await (await getClient()).auth.signOut({ scope: 'local' })
         if (result.error) {
@@ -176,8 +176,8 @@ export default function Admin() {
         {(stage === 'setup' || stage === 'verify') && (
           <VerificationForm
             stage={stage}
-            qr={qr}
-            secret={secret}
+            qr={authenticatorQrCode}
+            secret={authenticatorSecret}
             code={code}
             setCode={setCode}
             busy={isBusy}
@@ -187,7 +187,7 @@ export default function Admin() {
         )}
         {stage === 'ready' && (
           <Dashboard
-            initialRows={rows}
+            initialRows={registrations}
             signOut={signOut}
             filters={filters}
             setFilters={setFilters}
