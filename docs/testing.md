@@ -43,6 +43,7 @@ with a fresh browser context and creates fictional information through the inter
   and retention of an edited shared draft when switching back and forth.
 - Temporary and remembered sessions across refreshes and separate tabs, sign-out, and demo account isolation.
 - A fictional registration appearing in the demo administrator dashboard.
+- One registration per signed-in account, individual expansion, and anonymous duplicate-email flags.
 
 The demo intentionally offers an administrator dashboard without real credentials. These tests do
 not prove live administrator authentication, MFA, database permissions, email delivery, CAPTCHA,
@@ -82,7 +83,7 @@ and does not deploy the app.
 ## Local Supabase integration
 
 Docker and the local Supabase API, Studio, and Mailpit inbox are running. The integration runner
-and three browser scenarios are implemented and passed against the local stack. Both SQL access
+and the browser scenarios run against the local stack. Both SQL access
 fixtures passed, and cleanup left no test registrations, accounts, or captured test emails. Docker's named pipe is unavailable to this tool session, so start the stack
 and export its configuration from your own terminal:
 
@@ -115,6 +116,12 @@ The integration scenarios cover:
 - A different real account being denied receipt claiming, access to protected tables and admin
   RPCs, and updates to a known registration; the browser also shows the separate admin login.
 - Rejected CAPTCHA verification preventing a write.
+
+Additional policy scenarios cover concurrent signed-in creation, idempotent retries, individual
+expansion with a stable submission ID, second-receipt denial, unique-index enforcement,
+anonymous request-ID collision protection, and a rollback-only simulation of legacy duplicate
+owners stopping the migration. Apply all migrations to the disposable local stack before running
+these tests; see [the policy rollout guide](single-registration-rollout.md).
 
 ### Integration boundaries
 

@@ -24,14 +24,21 @@ has a browser regression test and a fix. The local Supabase services are now run
 are implemented. Both SQL access fixtures and all three integration browser scenarios passed
 against the local stack; cleanup removed their registrations, accounts, and captured emails. See the testing instructions for exact commands and test boundaries.
 
-Verification: 39 unit tests, 18 demo browser tests, three local integration browser tests,
+Verification for the testing foundation: 39 unit tests, 18 demo browser tests, three local integration browser tests,
 and both SQL access fixtures passed, along with the
 production build and browser-test type check. Browser coverage runs nine scenarios on both
 desktop and mobile Chromium. The mobile suite also found and now guards against horizontal
 page overflow from the cards' hidden accessibility labels. CI has been configured but has not
 yet run on GitHub.
 
-Follow-ups remain: decide how to handle multiple registrations with the same primary email,
+The one-registration-per-account policy is implemented and tested locally; anonymous duplicate
+emails are flagged for admin review. Hosted rollout requires reviewing existing duplicate owner links
+and applying the new migration before the matching handler and frontend. Policy verification now
+passes 43 unit tests, 22 desktop/mobile demo tests, seven local integration tests, both SQL access
+fixtures, the production build, and browser-test type checking. See
+[the rollout guide](single-registration-rollout.md).
+
+Follow-ups remain: review legacy duplicate test records before hosted rollout,
 consider administrator account deletion separately, finish automated checks, and prepare hosting
 and backup restoration before public launch.
 
@@ -181,7 +188,7 @@ Keep SMS, multiple authorized adults per household, and account email changes as
 1. Run the documented unit, build, type, and Playwright checks after reviewing the current changes.
 2. Review the passing local integration suite and its documented limits before extending it to additional scenarios.
 3. Verify Auth CAPTCHA, email rate limits, error paths, and direct access-denial scenarios.
-4. Resolve the duplicate-registration policy before inviting the pilot group, then finish hosting
+4. Complete the single-registration policy rollout before inviting the pilot group, then finish hosting
    and backup restoration preparation.
 
 No passwords, private keys, or live member information belong in this document or in source control.

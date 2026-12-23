@@ -93,6 +93,9 @@ function mock(t, options = {}) {
     if (name === 'update_member_registration') {
       return Response.json(options.owned !== false)
     }
+    if (name === 'create_member_registration') {
+      return Response.json(options.creation ?? 'saved')
+    }
     if (name === 'store_registration') {
       return new Response(null, { status: 204 })
     }
@@ -201,4 +204,35 @@ test('anonymous registrations can still use a phone without an email', async (t)
   anonymous.primary.phone = '5635550100'
   anonymous.primary.preference = 'phone'
   assert.equal((await handler(request({ registration: anonymous }))).status, 202)
+})
+
+test('signed-in creation uses the verified account and returns a linked registration without a receipt', async (t) => {
+  const calls = mock(t)
+  const response = await handler(request({ userId: 'spoofed-owner' }, 'Bearer session'))
+  assert.equal(response.status, 202)
+  assert.deepEqual(await response.json(), { accepted: true, linked: true })
+  assert.equal(
+    calls.find((call) => call.name === 'create_member_registration').body.p_user,
+    'verified-owner',
+  )
+  assert.equal(
+    calls.some(
+      (call) => call.name === 'store_registration' || call.name === 'issue_registration_claim',
+    ),
+    false,
+  )
+})
+
+test('signed-in second submissions are rejected with an update instruction', async (t) => {
+  mock(t, { creation: 'account_exists' })
+  const response = await handler(request({}, 'Bearer session'))
+  assert.equal(response.status, 409)
+  assert.match((await response.json()).error, /Update all/)
+})
+
+test('a suppressed signed-in creation does not report a link to an older submission', async (t) => {
+  mock(t, { creation: 'not_created' })
+  const response = await handler(request({}, 'Bearer session'))
+  assert.equal(response.status, 409)
+  assert.equal((await response.json()).linked, undefined)
 })

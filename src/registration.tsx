@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, MouseEvent } from 'react'
 import { Brand, People } from './brand'
 import { useMemberIdentity } from './memberSession'
+import { loadMemberRegistrations } from './memberOperations'
 import type {
   EmergencyContact,
   Interest,
@@ -56,8 +57,10 @@ export function RegistrationForm({
     }
     return result
   })
-  const [primaryDraft, setPrimary] = useState(
-    () => initial?.registration.primary ?? blankPerson(household ? 'Primary' : ''),
+  const [primaryDraft, setPrimary] = useState(() =>
+    initial
+      ? { ...initial.registration.primary, relationship: household ? 'Primary' : '' }
+      : blankPerson(household ? 'Primary' : ''),
   )
   const primary = identity ? { ...primaryDraft, email: identity.email } : primaryDraft
   const [memberDrafts, setMemberDrafts] = useState<DraftPerson[]>(
@@ -76,7 +79,38 @@ export function RegistrationForm({
   const [requestId, setRequestId] = useState(() => crypto.randomUUID())
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isComplete, setIsComplete] = useState(false)
+  const [isLinked, setIsLinked] = useState(false)
+  const [accountRegistrationCheck, setAccountRegistrationCheck] = useState<{
+    email: string
+    hasRegistration: boolean
+    error: string
+  }>()
   const headingRef = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    if (!identity || initial) {
+      return
+    }
+    const email = identity.email
+    let active = true
+    void loadMemberRegistrations()
+      .then((rows) => {
+        if (active) {
+          setAccountRegistrationCheck({ email, hasRegistration: rows.length > 0, error: '' })
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setAccountRegistrationCheck({
+            email,
+            hasRegistration: false,
+            error: 'Could not check your existing registration. Open My household and try again.',
+          })
+        }
+      })
+    return () => {
+      active = false
+    }
+  }, [identity?.email, initial?.id])
   function updateMember(id: string, person: Person) {
     setMemberDrafts((rows) => rows.map((row) => (row.id === id ? { id, person } : row)))
   }
@@ -145,7 +179,8 @@ export function RegistrationForm({
       }
       const clean = validate(registration)
       setIsSubmitting(true)
-      await submit(clean, requestId, token, initial?.id)
+      const result = await submit(clean, requestId, token, initial?.id)
+      setIsLinked(result.linked)
       setIsComplete(true)
     } catch (err) {
       if (isReview) {
@@ -172,6 +207,41 @@ export function RegistrationForm({
     return nextStep?.id === 'review' ? 'Review registration →' : 'Next →'
   }
 
+  if (identity && !initial && !isComplete) {
+    const hasCheckedAccount = accountRegistrationCheck?.email === identity.email
+    if (
+      !hasCheckedAccount ||
+      accountRegistrationCheck.hasRegistration ||
+      accountRegistrationCheck.error
+    ) {
+      return (
+        <>
+          <Brand />
+          <section className="panel">
+            <h1>
+              {!hasCheckedAccount
+                ? 'Checking your registration'
+                : accountRegistrationCheck.hasRegistration
+                  ? 'You already have a registration'
+                  : 'Registration unavailable'}
+            </h1>
+            {hasCheckedAccount && (
+              <>
+                <p>
+                  {accountRegistrationCheck.error ||
+                    'Use Update all to change your information. For an individual registration, choose Add household members to include your family.'}
+                </p>
+                <a href="#member" className="button primary">
+                  Open My household
+                </a>
+              </>
+            )}
+          </section>
+        </>
+      )
+    }
+  }
+
   return (
     <>
       <Brand />
@@ -184,7 +254,15 @@ export function RegistrationForm({
             {initial ? 'Information updated' : 'Registration received'}
           </h1>
           <p>Thank you for helping keep our Grace City church family connected.</p>
-          {!initial && memberAccounts && readClaim() && (
+          {!initial && isLinked && (
+            <>
+              <p>Your registration is linked to your signed-in account.</p>
+              <a href="#member" className="button primary">
+                View my household
+              </a>
+            </>
+          )}
+          {!initial && !isLinked && memberAccounts && readClaim() && (
             <>
               <p>
                 Create an optional account to manage your information and household. Verify the
@@ -195,7 +273,7 @@ export function RegistrationForm({
               </a>
             </>
           )}
-          {!initial && memberAccounts && !readClaim() && (
+          {!initial && !isLinked && memberAccounts && !readClaim() && (
             <p>
               Contact the church office for help linking an account. An email address is needed to
               manage your information online.

@@ -201,6 +201,27 @@ async function handleRegistration(request: Request) {
       }
       return respond(200, { accepted: true })
     }
+    if (member) {
+      const created = await rpc('create_member_registration', {
+        p_id: body.requestId,
+        p_user: member.id,
+        p_data: registration,
+        p_dedupe: fingerprint,
+      })
+      const outcome = await created.json()
+      if (outcome === 'account_exists') {
+        return respond(409, {
+          error: 'You already have a registration. Open My household and use Update all.',
+        })
+      }
+      if (outcome !== 'saved') {
+        return respond(409, {
+          error:
+            'This registration could not be created. Check My household or contact the church office to connect an earlier submission.',
+        })
+      }
+      return respond(202, { accepted: true, linked: true })
+    }
     await rpc('store_registration', {
       p_id: body.requestId,
       p_data: registration,

@@ -187,6 +187,26 @@ The included checks are a launch prerequisite. Live Supabase Auth, Turnstile, an
 
 ## Optional member accounts
 
+### One registration per signed-in account
+
+A signed-in member can own one individual or household registration. A new signed-in submission
+is created and linked atomically. Subsequent attempts direct the member to **My household → Update all**.
+For an individual, **Add household members** expands that same registration while keeping its
+submission ID, owner, existing contacts, address, and interests. New household members need the
+usual consent; minors also require guardian confirmation.
+
+Anonymous intake remains available. The administrator dashboard flags registrations sharing a
+nonblank primary email as **Possible duplicate email**, ignoring case and surrounding whitespace.
+It does not merge, delete, or link them automatically. Email matching alone never grants ownership.
+An account already owning a registration cannot claim a second receipt or receive a second manual link.
+
+Apply `202612220001_single_registration.sql` before deploying the matching handler and frontend.
+The migration stops if existing accounts own multiple records, without changing their data.
+See [the rollout and existing-data review guide](docs/single-registration-rollout.md) before changing
+the hosted project. The migration and policy have been tested locally; hosted rollout still needs approval.
+
+### Account setup and receipt linking
+
 The member flow is available in the fictional demo. Submit a new individual or household registration with a fictional primary email, choose **Create an account**, request a code, and enter **123456**. Choose **Link my registration**, then **View and update information**. You can revisit **Member sign-in** in the footer. The demo sends no emails. It saves the signed-in fictional account and its linked records in tab storage, or device storage when **Remember this device** is checked. Unlinked demo records still reset on reload. Other demo accounts cannot see the linked record. Sign out to remove the saved demo session.
 
 For production, accounts remain hidden unless `VITE_MEMBER_ACCOUNTS=true`. This feature does not deploy or change Supabase settings automatically. Complete the following on disposable staging before enabling it:
@@ -198,9 +218,9 @@ For production, accounts remain hidden unless `VITE_MEMBER_ACCOUNTS=true`. This 
 5. Set `VITE_MEMBER_ACCOUNTS=true` locally for staging and rebuild. Test the entire journey: submit, verify email, explicitly link, edit all form sections, save, sign out/in, and reload. Confirm the admin dashboard sees the updated record without duplicates. Verify another member cannot view, claim, or update it. Test remembering a personal device across browser restarts, temporary sign-in in a new tab, and sign-out clearing the saved session. Confirm revoked or expired sessions require another code. Verify that anonymous registration still works and that a duplicate submission under a different request ID does not obtain another record's receipt.
 6. Enable the same public variable in the GitHub Pages environment only after these checks pass. Verify delivery and access on the final hostname before inviting members.
 
-A link requires both a secret submission receipt and a signed-in user whose confirmed email matches the primary contact email. The receipt is kept only in the submitting browser tab (session storage), expires after 24 hours, and is consumed when claimed. It is not placed in URLs. A retry of the same submission can recover the same receipt during that period. Phone-only registrations remain supported, but online ownership needs an email. Email matching alone never automatically claims old submissions.
+For an anonymous submission, a link requires both a secret submission receipt and a signed-in user whose confirmed email matches the primary contact email. The receipt is kept only in the submitting browser tab (session storage), expires after 24 hours, and is consumed when claimed. It is not placed in URLs. A retry of the same submission can recover the same receipt during that period. Phone-only registrations remain supported, but online ownership needs an email. Email matching alone never automatically claims old submissions.
 
-One account owns each registration in this first version. The owner can edit all listed adults, children, interests, mailing address, and emergency contacts; the form asks for fresh consent on save. Changing the contact email does not change the account's login email or transfer ownership. Member auth sessions use separate storage from the administrator login. By default they use tab-scoped session storage; checking **Remember this device** before verifying the email code opts into persistent browser storage. Sign out on shared devices. Account deletion, login-email changes, multiple authorized adults, events, and reminders are future features.
+One account owns each registration in this first version. The owner can edit all listed adults, children, interests, mailing address, and emergency contacts; the form asks for fresh consent on save. The signed-in primary contact email must match the verified account email; other adults may have different emails. Account login-email changes and ownership transfers require a separate process. Member auth sessions use separate storage from the administrator login. By default they use tab-scoped session storage; checking **Remember this device** before verifying the email code opts into persistent browser storage. Sign out on shared devices. Account deletion, login-email changes, multiple authorized adults, events, and reminders are future features.
 
 The header account control shows a person icon, the linked primary contact's first name, and **Signed in**. It falls back to **Account** when there is no linked registration. Its options include **My household**, **Privacy notice**, and **Sign out**. The signed-in state follows members across pages, and signing out from the header also closes an open household editor. Refreshing the same tab preserves a live member session. Without **Remember this device**, closing the tab normally clears it. With the option checked, the session can be restored across browser restarts in the same browser profile. Supabase refreshes valid sessions; server expiration, revocation, or cleared browser data can require another email code. No fixed remember duration is imposed by the frontend. Sign out clears saved member tokens and the remember preference from both storage locations; it leaves administrator sessions and unrelated browser data alone. Use this option only on a personal device. Live expiry and revocation must be verified against the church’s Supabase Auth settings.
 
@@ -239,8 +259,9 @@ App administrator access alone does not grant permission to run this database op
 5. Have the member refresh **My household** and confirm the correct registration appears. The link
    permits that account to manage everyone in the registration; it does not grant administrator access.
 
-Each registration has one owner. If the insert reports a duplicate key for `submission_id`, stop and
-review the existing owner. Do not overwrite or delete that link to bypass the error. Reassigning an
+Each registration has one owner, and each account can own one registration. If the insert reports
+a duplicate key for either `submission_id` or the unique account-owner index, stop and review the
+existing links. Do not overwrite or delete that link to bypass the error. Reassigning an
 already-owned registration requires a separately verified ownership-transfer process. Keep a record
 of the authorization and change in the church's approved restricted location, not in source control.
 
