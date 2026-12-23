@@ -1,6 +1,29 @@
 import { relationships } from '../../supabase/functions/_shared/model'
 import type { Person } from '../../supabase/functions/_shared/model'
 
+export function sanitizePhoneInput(value: string) {
+  return value.replace(/[^\d\s()+.-]/g, '')
+}
+
+export function formatPhoneNumber(value: string) {
+  const digits = value.replace(/\D/g, '')
+  if (
+    !/^[\d\s()+.-]+$/.test(value) ||
+    (value.trim().startsWith('+') && !value.trim().startsWith('+1'))
+  ) {
+    return value
+  }
+  const hasCountryCode = digits.length === 11 && digits.startsWith('1')
+  if (value.trim().startsWith('+') && !hasCountryCode) {
+    return value
+  }
+  const national = hasCountryCode ? digits.slice(1) : digits
+  if (national.length !== 10) {
+    return value
+  }
+  return `${hasCountryCode ? '+1 ' : ''}(${national.slice(0, 3)}) ${national.slice(3, 6)}-${national.slice(6)}`
+}
+
 export function Field({
   label,
   value,
@@ -27,8 +50,12 @@ export function Field({
         required={required}
         maxLength={max}
         type={type}
+        inputMode={type === 'tel' ? 'tel' : undefined}
         value={value}
-        onChange={(e) => set(e.target.value)}
+        onChange={(event) =>
+          set(type === 'tel' ? sanitizePhoneInput(event.target.value) : event.target.value)
+        }
+        onBlur={type === 'tel' ? (event) => set(formatPhoneNumber(event.target.value)) : undefined}
       />
     </label>
   )

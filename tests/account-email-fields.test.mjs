@@ -22,9 +22,26 @@ const compiled = ts
     '"react/jsx-runtime"',
     JSON.stringify(import.meta.resolve('react/jsx-runtime')),
   )
-const { PersonFields } = await import(
+const { PersonFields, formatPhoneNumber, sanitizePhoneInput } = await import(
   'data:text/javascript;base64,' + Buffer.from(compiled).toString('base64')
 )
+
+test('phone entry removes letters and keeps phone punctuation', () => {
+  assert.equal(sanitizePhoneInput('abc(563) 555-0100xyz'), '(563) 555-0100')
+  assert.equal(sanitizePhoneInput('+1 563 555 0100 ext 22'), '+1 563 555 0100  22')
+})
+
+test('completed US phone numbers use parentheses and a dash', () => {
+  assert.equal(formatPhoneNumber('5635550100'), '(563) 555-0100')
+  assert.equal(formatPhoneNumber('15635550100'), '+1 (563) 555-0100')
+  assert.equal(formatPhoneNumber('(563) 555-0100'), '(563) 555-0100')
+})
+
+test('formatting preserves empty, incomplete, invalid, and international numbers', () => {
+  for (const value of ['', '56355', '+44 20 7946 0958', '+1234567890', '5635550100abc']) {
+    assert.equal(formatPhoneNumber(value), value)
+  }
+})
 
 function emailInput(primary, accountEmail) {
   const markup = renderToStaticMarkup(

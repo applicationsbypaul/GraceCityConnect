@@ -2,6 +2,54 @@
 
 Grace City Church's mobile-friendly registration app. It supports individual and household registration, optional household-wide and personal ministry interests, and a private dashboard with search, filtering, CSV export, and whole-registration deletion. Optional member accounts let a verified owner link a new submission and update their individual or household registration.
 
+## Infrastructure and service accounts
+
+Setup contact and account email: **applicationsbyPaul@gmail.com**. Keep this address as the
+setup reference; verify the signed-in account in each provider dashboard when managing access.
+The provider login is separate from member and administrator accounts inside Grace City Connect.
+
+| Service | Website | Role and current setup |
+| --- | --- | --- |
+| Supabase | [Dashboard](https://supabase.com/dashboard) | Organization and project named **Grace City Connect**. Hosts Postgres, member and administrator authentication, database access rules, and the `submit-registration` Edge Function. Three database migrations applied and access fixtures reported passing. Function deployment and real authentication still need end-to-end verification. |
+| Cloudflare Turnstile | [Cloudflare dashboard](https://dash.cloudflare.com/) | Widget named **Grace City Connect**, configured for `localhost` during setup. Protects registration and email-code requests. Site key configured locally and widget secret saved in Supabase Edge Function secrets. Supabase Auth CAPTCHA configuration still needs verification. |
+| Geoapify | [Projects dashboard](https://myprojects.geoapify.com/) | Optional address autocomplete. Manual address entry works without it. Restrict any browser API key to approved local and deployed origins. |
+| GitHub and GitHub Pages | [GitHub](https://github.com/) | Repository collaboration and an available static hosting path through `.github/workflows/pages.yml`. Public deployment has not been confirmed. |
+| Email delivery provider | To be selected | Production SMTP for Supabase sign-in codes. Sender verification, delivery limits, and email templates remain part of launch setup. |
+
+### How the services connect
+
+The React and TypeScript frontend runs through Vite locally and builds to static files for hosting.
+The browser uses Supabase Auth for sign-in and authorized database RPCs for member and administrator
+features. Administrator access additionally requires the database allowlist and authenticator MFA.
+
+Registration creates and updates go through the Supabase `submit-registration` Edge Function.
+It validates the payload, verifies Turnstile with Cloudflare, verifies signed-in callers through
+Supabase Auth, and invokes restricted database functions. Address search separately calls Geoapify
+when its optional key is configured.
+
+### Environments and configuration
+
+We are using **one Supabase project during setup**, with fictional test data. Running
+`npm run dev` serves the frontend locally, currently at `http://localhost:5173`; the terminal
+prints the actual port. Local hosting still uses the remote Supabase project when its URL and
+publishable key are configured and demo mode is disabled.
+
+- `.env.local` holds public `VITE_*` settings, including the Supabase URL, publishable key,
+  Turnstile site key, privacy contact, retention days, and member-account feature flag.
+- Supabase **Edge Functions → Secrets** holds `TURNSTILE_SECRET_KEY`, `REGISTRATION_ORIGIN`,
+  and `REGISTRATION_DEDUPE_SECRET`. The origin must match the frontend exactly, without a trailing slash.
+- Supabase **Authentication** separately holds email provider, email template, and Auth CAPTCHA
+  configuration. Saving the Turnstile secret for the Edge Function does not configure Auth CAPTCHA.
+- Passwords and private credentials belong in a password manager or the relevant provider's secret
+  settings. Never place them in this README, source control, or a `VITE_*` variable.
+
+Before collecting real church information, finish live verification, confirm privacy and retention
+policy, and rehearse backup restoration. Use a separate development environment for destructive tests
+after launch. Apply schema changes with migrations; preserve actual records with backups.
+
+See [the project completion plan](docs/project-completion-plan.md) for remaining work, launch checks,
+and the later events, calendar, and reminders milestones.
+
 ## Run the fictional demo
 
 ### Code formatting
@@ -100,5 +148,47 @@ One account owns each registration in this first version. The owner can edit all
 The header account control shows a person icon, the linked primary contact's first name, and **Signed in**. It falls back to **Account** when there is no linked registration. Its options include **My household**, **Privacy notice**, and **Sign out**. The signed-in state follows members across pages, and signing out from the header also closes an open household editor. Refreshing the same tab preserves a live member session. Without **Remember this device**, closing the tab normally clears it. With the option checked, the session can be restored across browser restarts in the same browser profile. Supabase refreshes valid sessions; server expiration, revocation, or cleared browser data can require another email code. No fixed remember duration is imposed by the frontend. Sign out clears saved member tokens and the remember preference from both storage locations; it leaves administrator sessions and unrelated browser data alone. Use this option only on a personal device. Live expiry and revocation must be verified against the church’s Supabase Auth settings.
 
 For an older submission, expired/lost receipt, or ownership transfer, the church must verify the requester and adult household authority using its approved process. A trusted database operator can then associate the **verified Auth user UUID** with the **confirmed submission UUID** in `grace_private.registration_owners`. There is deliberately no public claim-by-name/email endpoint. Deleting a submission removes its owner link and receipt, but does not delete the Auth account. Review account retention alongside registration and backup retention before launch.
+
+### Manually link a registration to an account
+
+A submitted registration and an Auth user account are separate records. Without a link, approved
+administrators can still see the registration, but the member cannot see or edit it in **My household**.
+The app administrator dashboard lists registrations; Supabase **Authentication → Users** lists accounts.
+Signing in with a matching email alone does not connect an existing registration.
+
+Prefer **Link my registration** when the member still has the submission receipt in the original
+browser tab and it has not expired. When that receipt is lost or older than 24 hours, a trusted database
+operator can establish the link manually after church-approved identity and household-authority checks.
+App administrator access alone does not grant permission to run this database operation.
+
+1. Verify the requester is authorized to manage the entire registration, including other household
+   members. Confirm the intended primary contact email matches their verified sign-in email; resolve
+   discrepancies through the church's approved correction process before linking.
+2. In Supabase **Authentication → Users**, find the correct account, confirm its email is verified,
+   and copy its **User UID**.
+3. Find the intended registration in `public.submissions` and verify its associated primary contact
+   and household details. Copy the submission's **id**, not a household or individual member ID.
+4. In Supabase **SQL Editor**, run the following as `postgres`, replacing both placeholders with
+   the verified UUIDs:
+
+   ```sql
+   insert into grace_private.registration_owners (submission_id, user_id)
+   values (
+     'REGISTRATION_SUBMISSION_UUID',
+     'VERIFIED_AUTH_USER_UUID'
+   );
+   ```
+
+5. Have the member refresh **My household** and confirm the correct registration appears. The link
+   permits that account to manage everyone in the registration; it does not grant administrator access.
+
+Each registration has one owner. If the insert reports a duplicate key for `submission_id`, stop and
+review the existing owner. Do not overwrite or delete that link to bypass the error. Reassigning an
+already-owned registration requires a separately verified ownership-transfer process. Keep a record
+of the authorization and change in the church's approved restricted location, not in source control.
+
+There is currently no **Link registration to account** action in the app administrator dashboard;
+manual recovery requires trusted Supabase database access. Deleting a registration removes its link
+but does not delete the Auth account.
 
 Household/member child rows are currently rebuilt transactionally on edits; the submission ID and its owner remain stable. Before adding event attendee references, give edited people durable identities so event registrations survive household changes.
