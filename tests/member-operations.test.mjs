@@ -60,6 +60,12 @@ test('demo sign-in rejects invalid codes and linking requires the matching mailb
     token: 'receipt',
   })
   assert.equal(demoOwners.get('household'), email)
+  await operations.claimMemberRegistration({ id: 'household', email, token: 'receipt' })
+  await assert.rejects(
+    operations.claimMemberRegistration({ id: 'second', email, token: 'receipt' }),
+    /Update all/,
+  )
+  assert.equal(demoOwners.size, 1)
 })
 
 test('a demo account loads only registrations linked to its own email', async () => {

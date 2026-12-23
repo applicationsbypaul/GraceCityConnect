@@ -7,12 +7,14 @@ import { Dashboard } from './admin/Dashboard'
 import type { DashboardFilters } from './admin/Dashboard'
 import { SignInForm, VerificationForm } from './admin/SignInForms'
 import { loadRecords } from './admin/records'
+import { prepareAdminAccess, restoreAdminAccess } from './admin/session'
+import type { AdminAccess } from './admin/session'
 
-type AuthenticationStage = 'login' | 'setup' | 'verify' | 'ready'
+type AuthenticationStage = 'restoring' | 'login' | 'setup' | 'verify' | 'ready'
 
 export default function Admin() {
   const [filters, setFilters] = useState<DashboardFilters>({ query: '', type: '', interest: '' })
-  const [stage, setStage] = useState<AuthenticationStage>('login')
+  const [stage, setStage] = useState<AuthenticationStage>(demo ? 'login' : 'restoring')
   const [registrations, setRegistrations] = useState<RecordEntry[]>([])
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -20,7 +22,7 @@ export default function Admin() {
   const [factorId, setFactorId] = useState('')
   const [authenticatorQrCode, setAuthenticatorQrCode] = useState('')
   const [authenticatorSecret, setAuthenticatorSecret] = useState('')
-  const [isBusy, setIsBusy] = useState(false)
+  const [isBusy, setIsBusy] = useState(!demo)
   const [error, setError] = useState('')
   useEffect(() => {
     if (demo) {
@@ -28,28 +30,63 @@ export default function Admin() {
     }
     let unsubscribe: (() => void) | undefined
     let active = true
-    void getClient()
-      .then((client) => {
+    let hasSignedOut = false
+    async function restoreSession() {
+      let client: Awaited<ReturnType<typeof getClient>> | undefined
+      try {
+        client = await getClient()
         if (!active) {
           return
         }
         const { data } = client.auth.onAuthStateChange((event) => {
-          if (event === 'SIGNED_OUT') {
+          if (active && event === 'SIGNED_OUT') {
+            hasSignedOut = true
             setRegistrations([])
             setStage('login')
           }
         })
         unsubscribe = () => {
           data.subscription.unsubscribe()
-          void client.auth.signOut({ scope: 'local' })
         }
-      })
-      .catch(() => {})
+        const access = await restoreAdminAccess()
+        if (active && !hasSignedOut) {
+          if (access) {
+            applyAdminAccess(access)
+          } else {
+            setStage('login')
+          }
+        }
+      } catch {
+        if (active) {
+          setRegistrations([])
+          setStage('login')
+          setError('Your administrator session could not be restored. Please sign in again.')
+          await client?.auth.signOut({ scope: 'local' })
+        }
+      } finally {
+        if (active) {
+          setIsBusy(false)
+        }
+      }
+    }
+    void restoreSession()
     return () => {
       active = false
       unsubscribe?.()
     }
   }, [])
+  function applyAdminAccess(access: AdminAccess) {
+    setStage(access.stage)
+    if (access.stage === 'ready') {
+      setRegistrations(access.records)
+    } else {
+      setFactorId(access.factorId)
+      if (access.stage === 'setup') {
+        setAuthenticatorQrCode(access.qrCode)
+        setAuthenticatorSecret(access.secret)
+      }
+    }
+  }
   async function runAction(action: () => Promise<void>, message: string) {
     if (isBusy) {
       return
@@ -79,39 +116,7 @@ export default function Admin() {
       }
       setPassword('')
       try {
-        const allowed = await client.rpc('admin_is_listed')
-        if (allowed.error || allowed.data !== true) {
-          throw new Error('Access denied')
-        }
-        const list = await client.auth.mfa.listFactors()
-        if (list.error) {
-          throw list.error
-        }
-        const verified = list.data.totp[0]
-        if (verified) {
-          setFactorId(verified.id)
-          setStage('verify')
-          return
-        }
-        for (const pending of list.data.all.filter(
-          (item) => item.factor_type === 'totp' && item.status === 'unverified',
-        )) {
-          const removed = await client.auth.mfa.unenroll({ factorId: pending.id })
-          if (removed.error) {
-            throw removed.error
-          }
-        }
-        const result = await client.auth.mfa.enroll({
-          factorType: 'totp',
-          friendlyName: 'Grace City Connect',
-        })
-        if (result.error) {
-          throw result.error
-        }
-        setFactorId(result.data.id)
-        setAuthenticatorQrCode(result.data.totp.qr_code)
-        setAuthenticatorSecret(result.data.totp.secret)
-        setStage('setup')
+        applyAdminAccess(await prepareAdminAccess(client))
       } catch (err) {
         await client.auth.signOut({ scope: 'local' })
         throw err
@@ -163,6 +168,7 @@ export default function Admin() {
     <>
       <Brand />
       <section className={stage === 'ready' ? 'panel admin' : 'panel'}>
+        {stage === 'restoring' && <p role="status">Restoring administrator session...</p>}
         {stage === 'login' && (
           <SignInForm
             email={email}

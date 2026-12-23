@@ -26,6 +26,7 @@ export default function Member() {
   const [isSignedIn, setIsSignedIn] = useState(false)
   const [records, setRecords] = useState<RecordEntry[]>([])
   const [editingRegistration, setEditingRegistration] = useState<RecordEntry>()
+  const [isExpandingHousehold, setIsExpandingHousehold] = useState(false)
   const [selectedMember, setSelectedMember] = useState<{ row: RecordEntry; index: number }>()
   const [isBusy, setIsBusy] = useState(true)
   const [error, setError] = useState('')
@@ -204,7 +205,8 @@ export default function Member() {
     setSelectedMember({ row: structuredClone(record), index })
   }
 
-  function editHousehold(record: RecordEntry) {
+  function editHousehold(record: RecordEntry, expand = false) {
+    setIsExpandingHousehold(expand)
     setEditingRegistration(structuredClone(record))
   }
 
@@ -222,7 +224,7 @@ export default function Member() {
     return (
       <RegistrationForm
         key={editingRegistration.id}
-        type={editingRegistration.registration.type}
+        type={isExpandingHousehold ? 'household' : editingRegistration.registration.type}
         initial={editingRegistration}
         onSaved={closeHouseholdEditor}
       />
@@ -313,7 +315,13 @@ export default function Member() {
               Signed in as {demo ? demoAccount.email : email}. You can manage only registrations
               linked to your account.
             </p>
-            {readClaim() && (
+            {readClaim() && records.length > 0 && (
+              <p className="hint">
+                Your account already has a registration. Use Update all below. Contact the church
+                office if another submission needs to be reviewed.
+              </p>
+            )}
+            {readClaim() && records.length === 0 && (
               <div className="member-card">
                 <h2>Connect your registration</h2>
                 <p>
@@ -353,6 +361,7 @@ export default function Member() {
                 disabled={isBusy}
                 onUpdateMember={(index) => editMember(row, index)}
                 onUpdateAll={() => editHousehold(row)}
+                onAddHouseholdMembers={() => editHousehold(row, true)}
               />
             ))}
           </>

@@ -5,6 +5,7 @@ import { InterestChips } from '../InterestChips'
 import type { RecordEntry } from '../storage'
 import { exportRows, formatInterests } from './export'
 import { deleteRecord, loadRecords } from './records'
+import { findDuplicateRegistrations } from './duplicateRegistrations'
 
 export type DashboardFilters = { query: string; type: string; interest: string }
 
@@ -65,6 +66,7 @@ export function Dashboard({
     )
   }
   const visible = filterRegistrations(rows)
+  const duplicateRegistrationIds = findDuplicateRegistrations(rows)
   const selected = rows.find((row) => row.id === expandedRegistrationId)
   const selectedPeople = selected
     ? [selected.registration.primary, ...selected.registration.members]
@@ -166,6 +168,12 @@ export function Dashboard({
           </select>
         </label>
       </div>
+      {duplicateRegistrationIds.size > 0 && (
+        <p className="hint" role="status">
+          {duplicateRegistrationIds.size} registrations share a primary email. Review possible
+          duplicates before making changes; matching email does not establish household ownership.
+        </p>
+      )}
       <div className="actions">
         <h2>Registrations</h2>
         <button className="outline" disabled={isBusy || !visible.length} onClick={handleExport}>
@@ -188,7 +196,14 @@ export function Dashboard({
             <tbody>
               {visible.map(({ id, created_at, registration }) => (
                 <tr key={id}>
-                  <td>{registration.label || nameOf(registration.primary)}</td>
+                  <td>
+                    {registration.label || nameOf(registration.primary)}
+                    {duplicateRegistrationIds.has(id) && (
+                      <span className="chips">
+                        <span>Possible duplicate email</span>
+                      </span>
+                    )}
+                  </td>
                   <td>
                     {registration.type === 'household'
                       ? `Household (${registration.members.length + 1})`
@@ -227,6 +242,12 @@ export function Dashboard({
         <section className="member-card">
           <h2>{selected.registration.label || nameOf(selected.registration.primary)}</h2>
           <p>{new Date(selected.created_at).toLocaleString()}</p>
+          {duplicateRegistrationIds.has(selected.id) && (
+            <p className="hint">
+              Another registration uses this primary email. Verify the records with the church
+              before deleting, linking, or transferring ownership.
+            </p>
+          )}
           <p>{Object.values(selected.registration.address).filter(Boolean).join(', ')}</p>
           {selected.registration.type === 'household' && (
             <p>

@@ -10,11 +10,13 @@ export function HouseholdCards({
   disabled,
   onUpdateMember,
   onUpdateAll,
+  onAddHouseholdMembers,
 }: {
   row: RecordEntry
   disabled: boolean
   onUpdateMember: (index: number) => void
   onUpdateAll: () => void
+  onAddHouseholdMembers: () => void
 }) {
   const trackRef = useRef<HTMLUListElement>(null)
   const [paging, setPaging] = useState({ active: 0, count: 1 })
@@ -83,6 +85,16 @@ export function HouseholdCards({
           Update all
         </button>
       </div>
+      {row.registration.type === 'individual' && (
+        <button
+          type="button"
+          className="outline"
+          disabled={disabled}
+          onClick={onAddHouseholdMembers}
+        >
+          Add household members
+        </button>
+      )}
       <p className="carousel-hint hint">Swipe or use the arrows to browse your household.</p>
       <div className="carousel-shell">
         <button

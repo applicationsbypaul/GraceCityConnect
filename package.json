@@ -3,7 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "node scripts/development-server.mjs demo",
+    "dev:demo": "node scripts/development-server.mjs demo",
+    "dev:production": "node scripts/development-server.mjs production",
     "build": "tsc --noEmit && vite build",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "test:phone": "node scripts/test-phone.mjs",

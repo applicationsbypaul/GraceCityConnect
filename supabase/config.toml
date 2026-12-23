@@ -1,3 +1,7 @@
 project_id = "grace-city-connect"
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
+
 [functions.submit-registration]
 verify_jwt = false

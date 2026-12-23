@@ -84,6 +84,9 @@ export async function claimMemberRegistration(receipt: ClaimReceipt | undefined)
     p_token: receipt.token,
   })
   if (error) {
+    if (error.code === '23505') {
+      throw new Error('You already have a registration. Open My household and use Update all.')
+    }
     throw new Error(
       'Could not link this registration. Use the primary contact’s email within 24 hours of submitting, or contact the church office.',
     )
@@ -97,6 +100,9 @@ function claimDemoRegistration(receipt: ClaimReceipt) {
   const owner = demoOwners.get(receipt.id)
   if (owner && owner !== demoAccount.email) {
     throw new Error('This registration is already linked.')
+  }
+  if ([...demoOwners].some(([id, email]) => email === demoAccount.email && id !== receipt.id)) {
+    throw new Error('You already have a registration. Open My household and use Update all.')
   }
   demoOwners.set(receipt.id, demoAccount.email)
 }

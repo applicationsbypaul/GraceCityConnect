@@ -43,6 +43,7 @@ with a fresh browser context and creates fictional information through the inter
   and retention of an edited shared draft when switching back and forth.
 - Temporary and remembered sessions across refreshes and separate tabs, sign-out, and demo account isolation.
 - A fictional registration appearing in the demo administrator dashboard.
+- One registration per signed-in account, individual expansion, and anonymous duplicate-email flags.
 
 The demo intentionally offers an administrator dashboard without real credentials. These tests do
 not prove live administrator authentication, MFA, database permissions, email delivery, CAPTCHA,
@@ -82,7 +83,7 @@ and does not deploy the app.
 ## Local Supabase integration
 
 Docker and the local Supabase API, Studio, and Mailpit inbox are running. The integration runner
-and three browser scenarios are implemented and passed against the local stack. Both SQL access
+and the browser scenarios run against the local stack. Both SQL access
 fixtures passed, and cleanup left no test registrations, accounts, or captured test emails. Docker's named pipe is unavailable to this tool session, so start the stack
 and export its configuration from your own terminal:
 
@@ -116,6 +117,12 @@ The integration scenarios cover:
   RPCs, and updates to a known registration; the browser also shows the separate admin login.
 - Rejected CAPTCHA verification preventing a write.
 
+Additional policy scenarios cover concurrent signed-in creation, idempotent retries, individual
+expansion with a stable submission ID, second-receipt denial, unique-index enforcement,
+anonymous request-ID collision protection, and a rollback-only simulation of legacy duplicate
+owners stopping the migration. Apply all migrations to the disposable local stack before running
+these tests; see [the policy rollout guide](single-registration-rollout.md).
+
 ### Integration boundaries
 
 The runner starts an isolated frontend on port 5186 and a loopback-only test adapter on port 54325.
@@ -139,3 +146,19 @@ avoid persisting live local session tokens; failure screenshots still need caref
 References: [Playwright](https://playwright.dev/docs/intro),
 [Supabase local development](https://supabase.com/docs/guides/local-development),
 and [testing Supabase Auth flows](https://supabase.com/docs/guides/auth/testing-auth-flows).
+
+## Administrator refresh regression
+
+Local TOTP enrollment and verification are enabled in `supabase/config.toml`. If the stack was
+started before this setting changed, restart it with `npm run supabase:stop` and
+`npm run supabase:start` before running the administrator tests.
+
+The new local integration tests create disposable authorized admins, enroll a real authenticator,
+complete MFA, refresh the dashboard, check separate-tab isolation, and verify explicit sign-out.
+They also remove the administrator allowlist entry and check that refresh cannot restore access.
+Unit tests cover missing sessions, invalid users, password-only sessions, and denied server reads.
+These admin tests need to finish passing against the restarted stack before the PR is ready.
+
+Development commands are now explicit: `npm run dev` uses fictional demo data;
+`npm run dev:production` deliberately uses hosted settings; `npm run test:integration` uses Docker.
+Production configuration files are preserved and ignored by Git.

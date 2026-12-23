@@ -67,7 +67,12 @@ export async function getClient() {
     supabaseUrl,
     publishableKey,
     {
-      auth: { persistSession: false, detectSessionInUrl: false },
+      auth: {
+        persistSession: true,
+        storage: window.sessionStorage,
+        storageKey: 'grace-admin',
+        detectSessionInUrl: false,
+      },
     },
   ))
 }
@@ -115,7 +120,7 @@ export async function submit(
   updateId?: string,
 ) {
   if (demo) {
-    const { demoAccount } = await import('./demoAccount')
+    const { demoAccount, demoOwners } = await import('./demoAccount')
     if (
       demoAccount.email &&
       registration.primary.email.trim().toLowerCase() !== demoAccount.email.trim().toLowerCase()
@@ -123,12 +128,30 @@ export async function submit(
       throw new Error('The primary contact email must match your verified sign-in email.')
     }
     if (updateId) {
+      if (!demoAccount.email || demoOwners.get(updateId) !== demoAccount.email) {
+        throw new Error('You cannot update this registration.')
+      }
       const row = sample.find((row) => row.id === updateId)
       if (!row) {
         throw new Error('This registration is no longer available.')
       }
       row.registration = structuredClone(registration)
-      return
+      return { linked: true }
+    }
+    if (demoAccount.email) {
+      const existing = sample.find((row) => demoOwners.get(row.id) === demoAccount.email)
+      if (existing) {
+        if (
+          existing.id === requestId &&
+          JSON.stringify(existing.registration) === JSON.stringify(registration)
+        ) {
+          return { linked: true }
+        }
+        throw new Error('You already have a registration. Open My household and use Update all.')
+      }
+      if (sample.some((row) => row.id === requestId)) {
+        throw new Error('This registration could not be created. Contact the church office.')
+      }
     }
     if (!sample.some((row) => row.id === requestId)) {
       sample.unshift({
@@ -138,10 +161,15 @@ export async function submit(
       })
     }
     clearClaim()
+    if (demoAccount.email) {
+      demoOwners.set(requestId, demoAccount.email)
+      demoAccount.save()
+      return { linked: true }
+    }
     if (memberAccounts && registration.primary.email) {
       rememberClaim({ id: requestId, token: 'demo-receipt', email: registration.primary.email })
     }
-    return
+    return { linked: false }
   }
   if (!configured) {
     throw new Error('Registration is currently offline.')
@@ -185,4 +213,5 @@ export async function submit(
   ) {
     rememberClaim({ id: requestId, token: result.claimToken, email: registration.primary.email })
   }
+  return { linked: result.linked === true || Boolean(updateId) }
 }
