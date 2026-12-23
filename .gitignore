@@ -4,3 +4,9 @@ dist/
 !.env.example
 supabase/.temp/
 *.local
+
+playwright-report/
+test-results/
+playwright/.auth/
+
+supabase/.branches/

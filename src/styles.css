@@ -619,6 +619,8 @@ footer {
   outline-offset: 3px;
 }
 .person-preview {
+  /* Keep absolute screen-reader labels inside the scrollable cards. */
+  position: relative;
   scroll-snap-align: start;
   display: flex;
   flex-direction: column;

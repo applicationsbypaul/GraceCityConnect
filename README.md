@@ -77,6 +77,63 @@ npm test
 npm run build
 ```
 
+## Automated browser tests
+
+Playwright covers the main registration and member journeys on desktop and mobile Chromium.
+Run `npm run test:e2e:install` once, then `npm run test:e2e`. The runner starts a separate demo
+server on port 5185 and blocks external requests, so tests do not write to the hosted Supabase project.
+Run `npm run test:e2e:ui` for the interactive test runner or `npm run test:e2e:report` for results.
+
+See [testing instructions](docs/testing.md) for scenarios, CI, limitations, and the next local
+Supabase integration layer. Keep the manual checks for real email delivery, Turnstile, and MFA.
+
+### Watch the browser tests
+
+```sh
+npm run test:e2e:headed
+```
+
+This opens visible browser windows and runs the desktop and mobile demo scenarios one at a time.
+For an interactive test list with step inspection, use `npm run test:e2e:ui` instead. For the local
+database scenarios in a visible browser, use `npm run test:integration:headed` after starting
+local Supabase.
+
+### Start the local database services
+
+Open Docker Desktop and wait for its engine to be running, then run these commands from the project folder:
+
+```sh
+npm run supabase:start
+```
+
+This downloads any missing images and starts the local Supabase containers, including Postgres,
+Auth, Studio, and the mail inbox. The first start can take several minutes. The command uses
+`npx supabase`; accept the CLI installation prompt if it is not already available. It does not
+start the frontend or change the hosted Supabase project.
+
+| Task | Command |
+| --- | --- |
+| Show local service status | `npm run supabase:status` |
+| Stop this project's local containers | `npm run supabase:stop` |
+| Run local backend integration tests | `npm run test:integration` |
+| Watch local backend integration tests | `npm run test:integration:headed` |
+| Run the normal frontend | `npm run dev` |
+
+The frontend still uses the settings in `.env.local`; starting local containers does not switch
+normal development away from the hosted project. The integration runner configures its own local
+frontend and backend without editing that file.
+
+For the integration runner's first setup, save the local credentials from your terminal:
+
+```sh
+npx supabase status -o env > supabase/.env.integration.local
+```
+
+That file is Git-ignored. Keep status output and private keys out of chat and source control.
+The integration runner refuses hosted URLs and requires an empty local submissions table for
+the SQL access fixtures; it never resets the database automatically. See
+[local integration details](docs/testing.md#local-supabase-integration) for coverage and limits.
+
 ## Test on your phone
 
 Install Cloudflare's tunnel tool once on Windows with `winget.exe install --id Cloudflare.cloudflared --exact`. Reopen your terminal after installing it so the new command is available.

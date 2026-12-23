@@ -21,6 +21,10 @@ import { registrationSteps } from './registration/steps'
 import { validateStep } from './registration/validateStep'
 import type { DraftPerson, RegistrationStep } from './registration/steps'
 
+function hasContactDetails(contact: EmergencyContact | undefined): contact is EmergencyContact {
+  return Boolean(contact && (contact.name.trim() || contact.phone.trim() || contact.email.trim()))
+}
+
 export function RegistrationForm({
   type,
   initial,
@@ -75,6 +79,27 @@ export function RegistrationForm({
   const headingRef = useRef<HTMLHeadingElement>(null)
   function updateMember(id: string, person: Person) {
     setMemberDrafts((rows) => rows.map((row) => (row.id === id ? { id, person } : row)))
+  }
+  function handleShareContactChange(shouldShare: boolean) {
+    if (shouldShare && !hasContactDetails(sharedContact)) {
+      const existingContact = [
+        contacts.primary,
+        ...memberDrafts.map(({ id }) => contacts[id]),
+      ].find(hasContactDetails)
+      setSharedContact(existingContact ? { ...existingContact } : { ...blankContact })
+    }
+    if (!shouldShare) {
+      setContacts((previous) => {
+        const next = { ...previous }
+        for (const id of ['primary', ...memberDrafts.map((member) => member.id)]) {
+          if (!hasContactDetails(next[id])) {
+            next[id] = { ...sharedContact }
+          }
+        }
+        return next
+      })
+    }
+    setShareContact(shouldShare)
   }
   const minors = memberDrafts.some(({ person }) => person.age === 'minor')
   const people = [{ id: 'primary', person: primary }, ...memberDrafts]
@@ -254,7 +279,7 @@ export function RegistrationForm({
                 household={household}
                 people={people}
                 shareContact={shareContact}
-                setShareContact={setShareContact}
+                setShareContact={handleShareContactChange}
                 sharedContact={sharedContact}
                 setSharedContact={setSharedContact}
                 contacts={contacts}
