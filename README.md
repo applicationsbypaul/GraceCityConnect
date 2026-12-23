@@ -29,12 +29,14 @@ when its optional key is configured.
 
 ### Environments and configuration
 
-We are using **one Supabase project during setup**, with fictional test data. Running
-`npm run dev` serves the frontend locally, currently at `http://localhost:5173`; the terminal
-prints the actual port. Local hosting still uses the remote Supabase project when its URL and
-publishable key are configured and demo mode is disabled.
+Hosted Supabase is reserved for production data. `npm run dev` now starts a fictional demo and
+explicitly ignores hosted keys, even when `.env.local` contains them. `npm run test:integration`
+uses the local Supabase Docker stack. To deliberately preview the hosted project, use
+`npm run dev:production`; it prints a production notice and requires a hosted HTTPS URL and key.
+The terminal prints the frontend address, normally `http://localhost:5173`.
 
-- `.env.local` holds public `VITE_*` settings, including the Supabase URL, publishable key,
+- `.env.production.local` is the preferred location for hosted public `VITE_*` settings. Existing
+  `.env.local` values remain supported and have not been moved or changed. These include the URL, publishable key,
   Turnstile site key, privacy contact, retention days, and member-account feature flag.
 - Supabase **Edge Functions → Secrets** holds `TURNSTILE_SECRET_KEY`, `REGISTRATION_ORIGIN`,
   and `REGISTRATION_DEDUPE_SECRET`. The origin must match the frontend exactly, without a trailing slash.
@@ -117,11 +119,13 @@ start the frontend or change the hosted Supabase project.
 | Stop this project's local containers | `npm run supabase:stop` |
 | Run local backend integration tests | `npm run test:integration` |
 | Watch local backend integration tests | `npm run test:integration:headed` |
-| Run the normal frontend | `npm run dev` |
+| Run the fictional development frontend | `npm run dev` |
+| Deliberately preview hosted production data | `npm run dev:production` |
 
-The frontend still uses the settings in `.env.local`; starting local containers does not switch
-normal development away from the hosted project. The integration runner configures its own local
-frontend and backend without editing that file.
+Default development uses the demo, and integration tests configure their own Docker-backed
+frontend and backend. Production preview and production builds read the hosted public settings;
+none of these commands rewrites `.env.local`. A manual Docker-backed development frontend is not
+provided by `npm run dev`; use the integration runner for automated database workflows.
 
 For the integration runner's first setup, save the local credentials from your terminal:
 
@@ -225,6 +229,16 @@ One account owns each registration in this first version. The owner can edit all
 The header account control shows a person icon, the linked primary contact's first name, and **Signed in**. It falls back to **Account** when there is no linked registration. Its options include **My household**, **Privacy notice**, and **Sign out**. The signed-in state follows members across pages, and signing out from the header also closes an open household editor. Refreshing the same tab preserves a live member session. Without **Remember this device**, closing the tab normally clears it. With the option checked, the session can be restored across browser restarts in the same browser profile. Supabase refreshes valid sessions; server expiration, revocation, or cleared browser data can require another email code. No fixed remember duration is imposed by the frontend. Sign out clears saved member tokens and the remember preference from both storage locations; it leaves administrator sessions and unrelated browser data alone. Use this option only on a personal device. Live expiry and revocation must be verified against the church’s Supabase Auth settings.
 
 For an older submission, expired/lost receipt, or ownership transfer, the church must verify the requester and adult household authority using its approved process. A trusted database operator can then associate the **verified Auth user UUID** with the **confirmed submission UUID** in `grace_private.registration_owners`. There is deliberately no public claim-by-name/email endpoint. Deleting a submission removes its owner link and receipt, but does not delete the Auth account. Review account retention alongside registration and backup retention before launch.
+
+### Administrator sessions and refresh
+
+Admin sign-in uses separate tab-scoped session storage under `grace-admin`. Refreshing the page
+or returning to the admin route in the same tab restores the session, validates the Auth user,
+checks the administrator allowlist, and loads records only through the MFA-protected server RPC.
+A password-only session still requires an authenticator code. A new tab requires separate sign-in;
+explicit admin Sign out clears the saved admin session. Member Remember this device does not
+persist admin access. Browser tab/session recovery can restore tab storage, so use Sign out when
+finished on a shared device.
 
 ### Manually link a registration to an account
 

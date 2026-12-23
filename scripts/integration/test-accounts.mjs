@@ -19,6 +19,23 @@ export async function createLocalTestAccounts() {
       emails.push(email)
       return email
     },
+    async createAdministrator() {
+      const email = `integration.${randomUUID()}@example.invalid`
+      const password = randomUUID() + randomUUID()
+      emails.push(email)
+      const { data, error } = await administrator.auth.admin.createUser({
+        email,
+        password,
+        email_confirm: true,
+      })
+      if (error || !data.user) {
+        throw new Error('Could not create local test administrator.')
+      }
+      await database.query('insert into grace_private.admin_users(user_id) values($1)', [
+        data.user.id,
+      ])
+      return { email, password, id: data.user.id }
+    },
     async dispose() {
       try {
         for (const email of emails) {

@@ -146,3 +146,19 @@ avoid persisting live local session tokens; failure screenshots still need caref
 References: [Playwright](https://playwright.dev/docs/intro),
 [Supabase local development](https://supabase.com/docs/guides/local-development),
 and [testing Supabase Auth flows](https://supabase.com/docs/guides/auth/testing-auth-flows).
+
+## Administrator refresh regression
+
+Local TOTP enrollment and verification are enabled in `supabase/config.toml`. If the stack was
+started before this setting changed, restart it with `npm run supabase:stop` and
+`npm run supabase:start` before running the administrator tests.
+
+The new local integration tests create disposable authorized admins, enroll a real authenticator,
+complete MFA, refresh the dashboard, check separate-tab isolation, and verify explicit sign-out.
+They also remove the administrator allowlist entry and check that refresh cannot restore access.
+Unit tests cover missing sessions, invalid users, password-only sessions, and denied server reads.
+These admin tests need to finish passing against the restarted stack before the PR is ready.
+
+Development commands are now explicit: `npm run dev` uses fictional demo data;
+`npm run dev:production` deliberately uses hosted settings; `npm run test:integration` uses Docker.
+Production configuration files are preserved and ignored by Git.

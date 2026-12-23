@@ -30,6 +30,7 @@ export default function Admin() {
     }
     let unsubscribe: (() => void) | undefined
     let active = true
+    let hasSignedOut = false
     async function restoreSession() {
       let client: Awaited<ReturnType<typeof getClient>> | undefined
       try {
@@ -39,6 +40,7 @@ export default function Admin() {
         }
         const { data } = client.auth.onAuthStateChange((event) => {
           if (active && event === 'SIGNED_OUT') {
+            hasSignedOut = true
             setRegistrations([])
             setStage('login')
           }
@@ -47,7 +49,7 @@ export default function Admin() {
           data.subscription.unsubscribe()
         }
         const access = await restoreAdminAccess()
-        if (active) {
+        if (active && !hasSignedOut) {
           if (access) {
             applyAdminAccess(access)
           } else {

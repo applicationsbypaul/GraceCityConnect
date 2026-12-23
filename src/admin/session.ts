@@ -52,12 +52,17 @@ export async function prepareAdminAccess(client: SupabaseClient): Promise<AdminA
       throw removed.error
     }
   }
-  const enrolled = await client.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Grace City Connect' })
+  const enrolled = await client.auth.mfa.enroll({
+    factorType: 'totp',
+    friendlyName: 'Grace City Connect',
+  })
   if (enrolled.error) {
     throw enrolled.error
   }
   return {
-    stage: 'setup', factorId: enrolled.data.id,
-    qrCode: enrolled.data.totp.qr_code, secret: enrolled.data.totp.secret,
+    stage: 'setup',
+    factorId: enrolled.data.id,
+    qrCode: enrolled.data.totp.qr_code,
+    secret: enrolled.data.totp.secret,
   }
 }
