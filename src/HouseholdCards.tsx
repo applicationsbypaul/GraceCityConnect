@@ -23,6 +23,16 @@ export function HouseholdCards({
   const people = [row.registration.primary, ...row.registration.members]
   const activeIndex = ((selectedIndex % people.length) + people.length) % people.length
   const hasMultiplePeople = people.length > 1
+  const visibleDotCount = Math.min(people.length, 5)
+  const firstDotIndex = Math.max(0, Math.min(activeIndex - 2, people.length - visibleDotCount))
+  const visiblePeople = people.slice(firstDotIndex, firstDotIndex + visibleDotCount)
+
+  function selectMember(index: number) {
+    const forwardDistance = (index - activeIndex + people.length) % people.length
+    const distance =
+      forwardDistance > people.length / 2 ? forwardDistance - people.length : forwardDistance
+    moveMember(distance)
+  }
 
   function moveMember(direction: number) {
     setSelectedIndex((previous) => previous + direction)
@@ -133,7 +143,31 @@ export function HouseholdCards({
               <span aria-hidden="true">←</span>
             </button>
           )}
-          <p className="deck-position" role="status" aria-live="polite" aria-atomic="true">
+          {hasMultiplePeople && (
+            <div className="deck-dots" role="group" aria-label="Choose a household member">
+              {visiblePeople.map((person, offset) => {
+                const index = firstDotIndex + offset
+                return (
+                  <button
+                    key={index}
+                    type="button"
+                    className="deck-dot"
+                    aria-label={'Show ' + nameOf(person)}
+                    aria-current={index === activeIndex ? 'true' : undefined}
+                    onClick={() => selectMember(index)}
+                  >
+                    <span />
+                  </button>
+                )
+              })}
+            </div>
+          )}
+          <p
+            className={people.length > 5 ? 'deck-position' : 'deck-position sr-only'}
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+          >
             <strong>{activeIndex + 1}</strong>
             <span> / {people.length}</span>
             <span className="sr-only"> — {nameOf(people[activeIndex])}</span>
@@ -150,7 +184,7 @@ export function HouseholdCards({
           )}
         </div>
         {hasMultiplePeople && (
-          <p className="carousel-hint hint">Swipe or use the arrows to browse your household.</p>
+          <p className="carousel-hint hint">Swipe or choose a dot to browse your household.</p>
         )}
       </div>
     </section>

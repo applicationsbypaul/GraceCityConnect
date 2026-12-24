@@ -1367,16 +1367,16 @@ footer {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 26px;
+  gap: 12px;
   margin-top: 24px;
 }
 .deck-arrow {
-  width: 48px;
-  height: 48px;
+  width: 44px;
+  height: 44px;
   padding: 0;
-  border: 1px solid #d5c5b8;
+  border: 1px solid transparent;
   border-radius: 50%;
-  background: #fff;
+  background: transparent;
   color: var(--burgundy);
   font-size: 1.3rem;
 }
@@ -1384,7 +1384,7 @@ footer {
   border-color: var(--burgundy);
   background: #f7e9e8;
 }
-.deck-position {
+.deck-position:not(.sr-only) {
   position: relative;
   min-width: 44px;
   font-size: 0.85rem;
@@ -1429,5 +1429,45 @@ footer {
   .household-deck .person-preview {
     transition: none;
     animation: none;
+  }
+}
+
+.deck-dots {
+  display: flex;
+  align-items: center;
+  border-radius: 40px;
+  padding: 0 5px;
+  background: #eae4da;
+}
+.deck-dot {
+  width: 36px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  background: transparent;
+}
+.deck-dot span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #a39a8b;
+  transition:
+    background 0.2s,
+    transform 0.2s;
+}
+.deck-dot[aria-current='true'] span {
+  background: var(--burgundy);
+  transform: scale(1.25);
+}
+.deck-dot:hover span {
+  background: var(--burgundy);
+}
+@media (max-width: 520px) {
+  .deck-arrow {
+    display: none;
+  }
+  .deck-navigation {
+    gap: 8px;
+    flex-wrap: wrap;
   }
 }
