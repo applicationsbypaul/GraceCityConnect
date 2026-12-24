@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import type { KeyboardEvent } from 'react'
+import { useRef, useState } from 'react'
+import type { CSSProperties, KeyboardEvent, TouchEvent } from 'react'
 import { nameOf } from '../supabase/functions/_shared/model'
 import type { RecordEntry } from './storage'
 import type { Person } from '../supabase/functions/_shared/model'
@@ -18,55 +18,59 @@ export function HouseholdCards({
   onUpdateAll: () => void
   onAddHouseholdMembers: () => void
 }) {
-  const trackRef = useRef<HTMLUListElement>(null)
-  const [paging, setPaging] = useState({ active: 0, count: 1 })
-  const cardGap = 16 // Keep aligned with .household-carousel gap.
+  const [selectedIndex, setSelectedIndex] = useState(0)
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null)
   const people = [row.registration.primary, ...row.registration.members]
-  function measureCarousel() {
-    const node = trackRef.current
-    if (!node) {
-      return
-    }
-    const { visibleCardCount } = getCarouselLayout(node, cardGap)
-    const count = Math.max(1, Math.ceil(people.length / visibleCardCount))
-    const maxScrollLeft = node.scrollWidth - node.clientWidth
-    setPaging({
-      count,
-      active: maxScrollLeft > 4 ? Math.round((node.scrollLeft / maxScrollLeft) * (count - 1)) : 0,
-    })
+  const activeIndex = ((selectedIndex % people.length) + people.length) % people.length
+  const hasMultiplePeople = people.length > 1
+  const visibleDotCount = Math.min(people.length, 5)
+  const firstDotIndex = Math.max(0, Math.min(activeIndex - 2, people.length - visibleDotCount))
+  const visiblePeople = people.slice(firstDotIndex, firstDotIndex + visibleDotCount)
+
+  function selectMember(index: number) {
+    const forwardDistance = (index - activeIndex + people.length) % people.length
+    const distance =
+      forwardDistance > people.length / 2 ? forwardDistance - people.length : forwardDistance
+    moveMember(distance)
   }
-  useEffect(() => {
-    measureCarousel()
-    const observer = new ResizeObserver(measureCarousel)
-    if (trackRef.current) {
-      observer.observe(trackRef.current)
-    }
-    return () => observer.disconnect()
-  }, [people.length])
-  function showPage(page: number) {
-    const node = trackRef.current
-    if (!node) {
-      return
-    }
-    const { cardWidth, visibleCardCount } = getCarouselLayout(node, cardGap)
-    node.scrollTo({
-      left: Math.min(
-        page * visibleCardCount * (cardWidth + cardGap),
-        node.scrollWidth - node.clientWidth,
-      ),
-      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-    })
+
+  function moveMember(direction: number) {
+    setSelectedIndex((previous) => previous + direction)
   }
-  function move(direction: number) {
-    showPage(Math.max(0, Math.min(paging.count - 1, paging.active + direction)))
-  }
+
   function handleKeyDown(event: KeyboardEvent<HTMLUListElement>) {
     if (event.target !== event.currentTarget) {
       return
     }
     if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
       event.preventDefault()
-      move(event.key === 'ArrowRight' ? 1 : -1)
+      moveMember(event.key === 'ArrowRight' ? 1 : -1)
+    } else if (event.key === 'Home' || event.key === 'End') {
+      event.preventDefault()
+      const targetIndex = event.key === 'Home' ? 0 : people.length - 1
+      setSelectedIndex((previous) => previous + targetIndex - activeIndex)
+    }
+  }
+
+  function handleTouchStart(event: TouchEvent<HTMLUListElement>) {
+    const touch = event.touches[0]
+    touchStartRef.current = { x: touch.clientX, y: touch.clientY }
+  }
+
+  function handleTouchEnd(event: TouchEvent<HTMLUListElement>) {
+    const start = touchStartRef.current
+    touchStartRef.current = null
+    const touch = event.changedTouches[0]
+    if (!start || !touch || !hasMultiplePeople) {
+      return
+    }
+    const horizontalDistance = touch.clientX - start.x
+    const verticalDistance = touch.clientY - start.y
+    if (
+      Math.abs(horizontalDistance) > 50 &&
+      Math.abs(horizontalDistance) > Math.abs(verticalDistance)
+    ) {
+      moveMember(horizontalDistance < 0 ? 1 : -1)
     }
   }
 
@@ -95,57 +99,95 @@ export function HouseholdCards({
           Add household members
         </button>
       )}
-      <p className="carousel-hint hint">Swipe or use the arrows to browse your household.</p>
-      <div className="carousel-shell">
-        <button
-          type="button"
-          className="carousel-arrow"
-          aria-label={'Previous members in ' + title}
-          disabled={paging.active === 0}
-          onClick={() => move(-1)}
-        >
-          <span aria-hidden="true">‹</span>
-        </button>
-        <ul
-          ref={trackRef}
-          className="household-carousel"
-          onScroll={measureCarousel}
-          tabIndex={0}
-          aria-label={title + ' member cards'}
-          onKeyDown={handleKeyDown}
-        >
-          {people.map((person, index) => (
-            <PersonPreviewCard
-              key={index}
-              person={person}
-              isPrimary={index === 0}
-              disabled={disabled}
-              onUpdate={() => onUpdateMember(index)}
-            />
-          ))}
-        </ul>
-        <button
-          type="button"
-          className="carousel-arrow"
-          aria-label={'Next members in ' + title}
-          disabled={paging.active >= paging.count - 1}
-          onClick={() => move(1)}
-        >
-          <span aria-hidden="true">›</span>
-        </button>
-      </div>
-      <div className="carousel-dots" role="group" aria-label={title + ' card pages'}>
-        {Array.from({ length: paging.count }, (_, page) => (
-          <button
-            key={page}
-            type="button"
-            aria-label={'Show page ' + (page + 1) + ' of ' + paging.count}
-            aria-current={page === paging.active ? 'true' : undefined}
-            onClick={() => showPage(page)}
+      <div className="household-deck" data-depth={Math.min(people.length, 3)}>
+        <p className="deck-eyebrow">YOUR HOUSEHOLD</p>
+        <div className="deck-stage">
+          <ul
+            className="household-carousel"
+            tabIndex={hasMultiplePeople ? 0 : undefined}
+            aria-label={title + ' member cards'}
+            onKeyDown={handleKeyDown}
+            onTouchStart={handleTouchStart}
+            onTouchEnd={handleTouchEnd}
+            onTouchCancel={() => {
+              touchStartRef.current = null
+            }}
           >
-            <span />
-          </button>
-        ))}
+            {people.map((person, index) => (
+              <PersonPreviewCard
+                key={index}
+                person={person}
+                isPrimary={index === 0}
+                isPair={people.length === 2}
+                onSelect={() => selectMember(index)}
+                position={getCardPosition(index, activeIndex, people.length)}
+                orbitAngle={
+                  people.length > 2
+                    ? ((index - selectedIndex) * 360) / people.length
+                    : index === activeIndex
+                      ? 0
+                      : 120
+                }
+                disabled={disabled}
+                onUpdate={() => onUpdateMember(index)}
+              />
+            ))}
+          </ul>
+        </div>
+        <div className="deck-navigation">
+          {hasMultiplePeople && (
+            <button
+              type="button"
+              className="deck-arrow"
+              aria-label={'Previous members in ' + title}
+              onClick={() => moveMember(-1)}
+            >
+              <span aria-hidden="true">←</span>
+            </button>
+          )}
+          {hasMultiplePeople && (
+            <div className="deck-dots" role="group" aria-label="Choose a household member">
+              {visiblePeople.map((person, offset) => {
+                const index = firstDotIndex + offset
+                return (
+                  <button
+                    key={index}
+                    type="button"
+                    className="deck-dot"
+                    aria-label={'Show ' + nameOf(person)}
+                    aria-current={index === activeIndex ? 'true' : undefined}
+                    onClick={() => selectMember(index)}
+                  >
+                    <span />
+                  </button>
+                )
+              })}
+            </div>
+          )}
+          <p
+            className={people.length > 5 ? 'deck-position' : 'deck-position sr-only'}
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+          >
+            <strong>{activeIndex + 1}</strong>
+            <span> / {people.length}</span>
+            <span className="sr-only"> — {nameOf(people[activeIndex])}</span>
+          </p>
+          {hasMultiplePeople && (
+            <button
+              type="button"
+              className="deck-arrow"
+              aria-label={'Next members in ' + title}
+              onClick={() => moveMember(1)}
+            >
+              <span aria-hidden="true">→</span>
+            </button>
+          )}
+        </div>
+        {hasMultiplePeople && (
+          <p className="carousel-hint hint">Swipe or choose a dot to browse your household.</p>
+        )}
       </div>
     </section>
   )
@@ -154,14 +196,36 @@ export function HouseholdCards({
 type PersonPreviewCardProps = {
   person: Person
   isPrimary: boolean
+  isPair: boolean
+  onSelect: () => void
+  position: 'active' | 'previous' | 'next' | 'hidden'
+  orbitAngle: number
   disabled: boolean
   onUpdate: () => void
 }
 
-function PersonPreviewCard({ person, isPrimary, disabled, onUpdate }: PersonPreviewCardProps) {
+function PersonPreviewCard({
+  person,
+  isPrimary,
+  isPair,
+  onSelect,
+  position,
+  orbitAngle,
+  disabled,
+  onUpdate,
+}: PersonPreviewCardProps) {
   return (
-    <li className="person-preview">
+    <li
+      className="person-preview"
+      data-position={position}
+      style={{ '--orbit-angle': `${orbitAngle}deg` } as CSSProperties}
+      aria-hidden={!isPair && position !== 'active' ? true : undefined}
+      inert={!isPair && position !== 'active' ? true : undefined}
+    >
       <div className="person-card-top">
+        <span className="person-card-brand">
+          GRACE CITY <span>CONNECT</span>
+        </span>
         <div className="person-avatar" aria-hidden="true">
           {person.first.slice(0, 1)}
           {person.last.slice(0, 1)}
@@ -189,19 +253,26 @@ function PersonPreviewCard({ person, isPrimary, disabled, onUpdate }: PersonPrev
           type="button"
           className="outline"
           disabled={disabled}
-          onClick={onUpdate}
-          aria-label={'Update ' + nameOf(person)}
+          onClick={isPair && position !== 'active' ? onSelect : onUpdate}
+          aria-label={(isPair && position !== 'active' ? 'Select ' : 'Update ') + nameOf(person)}
         >
-          Update {person.first}
+          {isPair && position !== 'active' ? 'Select ' : 'Update '}
+          {person.first}
         </button>
       </div>
     </li>
   )
 }
 
-function getCarouselLayout(track: HTMLUListElement, gap: number) {
-  const cardWidth =
-    (track.firstElementChild as HTMLElement | null)?.offsetWidth ?? track.clientWidth
-  const visibleCardCount = Math.max(1, Math.round((track.clientWidth + gap) / (cardWidth + gap)))
-  return { cardWidth, visibleCardCount }
+function getCardPosition(index: number, activeIndex: number, count: number) {
+  if (index === activeIndex) {
+    return 'active'
+  }
+  if (index === (activeIndex + 1) % count) {
+    return 'next'
+  }
+  if (count > 2 && index === (activeIndex - 1 + count) % count) {
+    return 'previous'
+  }
+  return 'hidden'
 }

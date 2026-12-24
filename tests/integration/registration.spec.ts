@@ -12,13 +12,15 @@ test('real registration links to a verified local account and retains a person e
   await page.getByRole('button', { name: 'Link my registration', exact: true }).click()
   const household = page.getByRole('region', { name: householdName, exact: true })
   await expect(household).toBeVisible()
+  await household.getByRole('button', { name: /^Next members/ }).click()
   await household.getByRole('button', { name: 'Update Morgan Example', exact: true }).click()
   await page.getByLabel('First name').fill('Morgan Changed')
   await page.getByLabel(/^I consent to Grace City Church/).check()
   await page.getByRole('button', { name: 'Save changes', exact: true }).click()
+  await household.getByRole('button', { name: /^Next members/ }).click()
   await expect(household.getByRole('heading', { name: 'Morgan Changed Example' })).toBeVisible()
   await page.reload()
-  await expect(household.getByRole('heading', { level: 3 })).toHaveText([
+  await expect(household.locator('h3')).toHaveText([
     'Casey Example',
     'Morgan Changed Example',
     'Riley Example',

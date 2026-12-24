@@ -6,49 +6,48 @@ Finish and verify household registration, member accounts, and administrator acc
 
 ## Current progress
 
-Updated December 22, 2026. Paul verified live administrator sign-in, registration submission,
-email-code sign-in, explicit registration linking, and saved edits appearing in the administrator
-dashboard. Returning sign-in retained links; remembered sign-in survived reopening the browser;
-a second account showed no linked registrations; sign-out returned to the member login form.
-Household testing covered separate adult emails, editing one adult, and adding a minor. A member
-session visiting the admin route displayed the separate administrator login without records.
-These are manual UI observations, in addition to the previously executed SQL access fixtures;
-they do not replace the remaining direct access, CAPTCHA, delivery-limit, and failure-path checks.
+Updated December 23, 2026. The implementation branch was committed and merged to master.
+The hosted single-registration migration was applied after the redundant individual test
+registration was removed and a read-only query confirmed no duplicate owner groups. The unique
+ownership index was confirmed, and the updated `submit-registration` Edge Function was deployed.
 
-The registration Edge Function is deployed. Personal Gmail SMTP and both code email templates
-are working for testing; review production delivery arrangements before launch.
+Paul manually verified the following against hosted Supabase using the local production preview:
 
-Playwright demo scenarios and CI checks are implemented under `tests/e2e`; see
-[testing instructions](testing.md) for commands and scope. The emergency-contact prefill defect
-has a browser regression test and a fix. The local Supabase services are now running. Integration tests and local-only credential guards
-are implemented. Both SQL access fixtures and all three integration browser scenarios passed
-against the local stack; cleanup removed their registrations, accounts, and captured emails. See the testing instructions for exact commands and test boundaries.
+- Existing household edits save and appear in the administrator dashboard.
+- An existing member is directed to My household instead of creating another registration.
+- Anonymous registration can be explicitly linked after email sign-in.
+- A new registration submitted while signed in links automatically and appears in My household.
+- An individual registration expands into a two-person household without leaving another individual
+  registration behind. The administrator dashboard shows five people, two households, zero
+  individual registrations, and two submissions across the two test accounts.
+- Administrator refresh preserves access; explicit sign-out followed by refresh requires sign-in.
 
-Verification for the testing foundation: 39 unit tests, 18 demo browser tests, three local integration browser tests,
-and both SQL access fixtures passed, along with the
-production build and browser-test type check. Browser coverage runs nine scenarios on both
-desktop and mobile Chromium. The mobile suite also found and now guards against horizontal
-page overflow from the cards' hidden accessibility labels. CI has been configured but has not
-yet run on GitHub.
+Earlier manual checks covered email-code delivery, remembered sign-in, separate adult emails,
+single-person edits, adding a minor, and account isolation. Personal Gmail SMTP and both code
+email templates work for testing; production delivery arrangements still need review.
 
-The one-registration-per-account policy is implemented and tested locally; anonymous duplicate
-emails are flagged for admin review. Hosted rollout requires reviewing existing duplicate owner links
-and applying the new migration before the matching handler and frontend. Policy verification now
-passes 43 unit tests, 22 desktop/mobile demo tests, seven local integration tests, both SQL access
-fixtures, the production build, and browser-test type checking. See
-[the rollout guide](single-registration-rollout.md).
+Automated verification passed: 50 unit tests, 22 desktop/mobile demo browser tests, nine local
+integration browser tests, both SQL access fixtures, the production build, and browser-test
+TypeScript checking. The integration suite includes real local administrator MFA, refresh,
+separate-tab isolation, sign-out, and revoked access. See [testing instructions](testing.md)
+for test boundaries. CI is configured; its GitHub run status has not been verified here.
 
-Follow-ups remain: review legacy duplicate test records before hosted rollout,
-consider administrator account deletion separately, finish automated checks, and prepare hosting
-and backup restoration before public launch.
+The emergency-contact prefill fix, duplicate-email admin flags, one-registration policy, and
+individual-to-household conversion are implemented. Local automated results and hosted manual
+observations do not replace remaining CAPTCHA, delivery-limit, and failure-path checks.
+
+Next work is frontend hosting, church-approved privacy and retention settings, production email
+review, and backup restoration preparation. No public frontend deployment has been completed in
+this rollout. Administrator Auth-account deletion remains separate future work.
 
 ## Completed setup and existing features
 
 - Supabase project created using standard Postgres.
-- All three existing migrations applied, as reported by Paul:
+- All four migrations applied to hosted Supabase, as reported and checked during setup:
   - `supabase/migrations/202611130001_grace_city.sql`
   - `supabase/migrations/202611140001_emergency_contacts.sql`
   - `supabase/migrations/202612080001_member_accounts.sql`
+  - `supabase/migrations/202612220001_single_registration.sql`
 - Database access tests run in SQL Editor. Paul reported success after the duplicate-email fixture in `supabase/tests/member_access.sql` was corrected. Both test scripts roll back their temporary fixtures.
 - Supabase URL, publishable key, and Turnstile site key entered in local configuration.
 - Turnstile widget created for local testing; its secret key saved in Supabase.
@@ -56,7 +55,7 @@ and backup restoration before public launch.
 - Existing app supports individual and household registration, ministry interests, emergency contacts, household person cards, and editing one person or the whole registration.
 - Member flow supports email codes, optional Remember this device, account menu, and receipt-based linking to a registration.
 - Primary contact email now uses the signed-in email and is read-only. Backend checks reject a mismatch; other adult household members can have their own email or leave it blank.
-- Latest unit-test baseline before adding Playwright: 38 automated tests passed and production build passed. Rerun after further changes.
+- Current automated baseline: 50 unit tests, 22 demo browser tests, nine local integration tests, both SQL access fixtures, production build, and browser-test type checking passed.
 
 ## Milestone 1 Complete the working backend
 
@@ -120,7 +119,7 @@ Completion means a real request reaches the deployed function and the resulting 
 - Test temporary sign-in, remembered sign-in across browser restarts, and sign-out.
 - Confirm registration linking works using the same verified primary email and the submission receipt in the same browser tab.
 
-Email matching alone does not claim old registrations. Receipt-based linking remains an explicit step; automatic linking of a new signed-in submission has not been established by this setup.
+Email matching alone does not claim old registrations. Anonymous submissions require explicit receipt-based linking after sign-in. New submissions created while signed in link automatically; both paths have been manually verified against hosted Supabase.
 
 ## Milestone 2 Verify and launch registration
 
@@ -185,15 +184,17 @@ Keep SMS, multiple authorized adults per household, and account email changes as
 
 ## Next session
 
-The local administrator refresh regression is verified: both real MFA browser scenarios and all
-seven registration integration scenarios pass. The 50 unit tests, production build, and browser
-test TypeScript checks also pass. Development defaults to fictional demo data; hosted preview
-requires `npm run dev:production`. Restart local services with `npm run supabase:restart`.
+1. Confirm the church-approved privacy contact and retention period, and review production email delivery.
+2. Review the existing GitHub Pages workflow and choose the frontend host before deployment.
+3. Prepare backups and rehearse restoration; migrations alone do not restore member data or Auth accounts.
+4. Configure the final hostname in Turnstile, Supabase Auth, and the registration function origin.
+5. Deploy the matching frontend with approval, then complete HTTPS desktop/mobile launch checks,
+   including CAPTCHA, delivery limits, error paths, access denial, and the remaining admin tools.
+6. Review and remove disposable test records through approved operations before inviting the pilot group.
 
-1. Review the current changes before committing and opening the PR.
-2. Review the passing local integration suite and its documented limits before extending it to additional scenarios.
-3. Verify Auth CAPTCHA, email rate limits, error paths, and direct access-denial scenarios.
-4. Complete the single-registration policy rollout before inviting the pilot group, then finish hosting
-   and backup restoration preparation.
+Development defaults to fictional demo data with `npm run dev`. Use `npm run dev:production`
+for the hosted backend preview and `npm run test:integration` for the Docker-backed automated
+suite. `npm run test:phone` is a demo-only phone preview, with no database writes. Restart local
+services with `npm run supabase:restart`.
 
 No passwords, private keys, or live member information belong in this document or in source control.
