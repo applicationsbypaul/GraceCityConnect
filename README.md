@@ -145,6 +145,11 @@ Install Cloudflare's tunnel tool once on Windows with `winget.exe install --id C
 
 From the project folder, run `npm run test:phone` in Git Bash or `npm.cmd run test:phone` in PowerShell. The command starts Vite in demo mode and opens a Cloudflare Quick Tunnel. If port 5180 is in use, Vite selects the next available port and the tunnel uses that port automatically.
 
+This command uses fictional browser data, not local Docker Postgres or hosted Supabase. It has no
+database-selection option. Real backend phone previews need separate configuration: the phone
+must reach the backend, and the preview origin must be allowed by the registration function,
+Supabase Auth, and Turnstile. The local automated integration suite remains separate.
+
 Open the `https://…trycloudflare.com` link printed in the terminal on your phone. Anyone with the link can open the demo while it is running. Use fictional details and press Ctrl+C when you finish to stop the preview and tunnel.
 
 ## Enable Geoapify address suggestions

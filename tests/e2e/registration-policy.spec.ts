@@ -17,6 +17,8 @@ test('a signed-in member creates one registration and expands it into a househol
   await expect(page.getByRole('button', { name: 'Link my registration', exact: true })).toHaveCount(
     0,
   )
+  await expect(page.locator('.household-deck')).toHaveAttribute('data-depth', '1')
+  await expect(page.getByRole('button', { name: /^Next members/ })).toHaveCount(0)
   await page.goto('/#household')
   await expect(
     page.getByRole('heading', { name: 'You already have a registration', exact: true }),
@@ -38,9 +40,7 @@ test('a signed-in member creates one registration and expands it into a househol
   await page.reload()
   await expect(page.getByRole('region')).toHaveCount(1)
   await expect(
-    page
-      .getByRole('region', { name: 'Expanded Household', exact: true })
-      .getByRole('heading', { level: 3 }),
+    page.getByRole('region', { name: 'Expanded Household', exact: true }).locator('h3'),
   ).toHaveText(['Casey Example', 'Morgan Example'])
   await expect(
     page.getByRole('button', { name: 'Add household members', exact: true }),

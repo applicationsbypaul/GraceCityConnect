@@ -60,12 +60,29 @@ function App() {
           <div className="welcome">
             <Brand large />
             <section className="welcome-copy">
-              <h1>Welcome!</h1>
+              <p className="eyebrow">YOUR CHURCH. YOUR COMMUNITY.</p>
+              <h1>
+                A place to belong.
+                <br />
+                <span>A way to stay connected.</span>
+              </h1>
               <p>
-                Help us keep our church family connected
-                <br className="wide" /> by updating your information.
+                Keep your details up to date, share your ministry interests,
+                <br className="wide" /> and help us care for your household.
               </p>
             </section>
+            <div className="welcome-start">
+              <div>
+                <p className="eyebrow">LET’S GET CONNECTED</p>
+                <h2>Start with you. Include your family.</h2>
+              </div>
+              {memberAccounts && (
+                <a className="welcome-signin" href="#member">
+                  {identity ? 'Open My household' : 'Already registered? Sign in'}{' '}
+                  <span aria-hidden="true">↗</span>
+                </a>
+              )}
+            </div>
             <div className="choices">
               {(
                 [
@@ -75,9 +92,14 @@ function App() {
               ).map(([id, label, action]) => (
                 <a className="choice" key={id} href={'#' + id}>
                   <People household={id === 'household'} />
-                  <span>
+                  <span className="choice-copy">
                     <strong>{label}</strong>
                     <small>{action}</small>
+                    <span className="choice-description">
+                      {id === 'individual'
+                        ? 'Your details, interests, and emergency contact.'
+                        : 'One place for everyone in your household.'}
+                    </span>
                   </span>
                   <span className="arrow" aria-hidden="true">
                     <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
