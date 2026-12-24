@@ -185,7 +185,12 @@ Keep SMS, multiple authorized adults per household, and account email changes as
 
 ## Next session
 
-1. Run the documented unit, build, type, and Playwright checks after reviewing the current changes.
+The local administrator refresh regression is verified: both real MFA browser scenarios and all
+seven registration integration scenarios pass. The 50 unit tests, production build, and browser
+test TypeScript checks also pass. Development defaults to fictional demo data; hosted preview
+requires `npm run dev:production`. Restart local services with `npm run supabase:restart`.
+
+1. Review the current changes before committing and opening the PR.
 2. Review the passing local integration suite and its documented limits before extending it to additional scenarios.
 3. Verify Auth CAPTCHA, email rate limits, error paths, and direct access-denial scenarios.
 4. Complete the single-registration policy rollout before inviting the pilot group, then finish hosting

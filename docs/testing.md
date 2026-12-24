@@ -138,7 +138,7 @@ claim to test the real email-code input path. That input path is covered in the 
 has been manually checked against hosted Supabase. Add custom local code templates and direct
 code-entry scenarios later if desired.
 
-Actual administrator MFA enrollment, real Cloudflare checks, SMTP delivery, gateway behavior,
+Hosted administrator MFA configuration, real Cloudflare checks, SMTP delivery, gateway behavior,
 and browser-restart persistence still need the hosted manual checks. The integration command
 is separate from the demo CI job and has not yet been added to CI. Its traces are disabled to
 avoid persisting live local session tokens; failure screenshots still need careful handling.
@@ -150,14 +150,15 @@ and [testing Supabase Auth flows](https://supabase.com/docs/guides/auth/testing-
 ## Administrator refresh regression
 
 Local TOTP enrollment and verification are enabled in `supabase/config.toml`. If the stack was
-started before this setting changed, restart it with `npm run supabase:stop` and
-`npm run supabase:start` before running the administrator tests.
+started before this setting changed, restart it with `npm run supabase:restart`
+before running the administrator tests.
 
 The new local integration tests create disposable authorized admins, enroll a real authenticator,
 complete MFA, refresh the dashboard, check separate-tab isolation, and verify explicit sign-out.
 They also remove the administrator allowlist entry and check that refresh cannot restore access.
 Unit tests cover missing sessions, invalid users, password-only sessions, and denied server reads.
-These admin tests need to finish passing against the restarted stack before the PR is ready.
+Both administrator scenarios passed against the restarted local stack, along with all seven
+registration integration scenarios and both SQL access-check scripts.
 
 Development commands are now explicit: `npm run dev` uses fictional demo data;
 `npm run dev:production` deliberately uses hosted settings; `npm run test:integration` uses Docker.

@@ -19,6 +19,7 @@
     "test:integration:headed": "node --experimental-strip-types scripts/integration-tests.mjs --headed --workers=1",
     "supabase:start": "npx supabase start",
     "supabase:stop": "npx supabase stop",
+    "supabase:restart": "npm run supabase:stop && npm run supabase:start",
     "supabase:status": "npx supabase status"
   },
   "dependencies": {

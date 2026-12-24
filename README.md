@@ -117,6 +117,7 @@ start the frontend or change the hosted Supabase project.
 | --- | --- |
 | Show local service status | `npm run supabase:status` |
 | Stop this project's local containers | `npm run supabase:stop` |
+| Restart local containers after configuration changes | `npm run supabase:restart` |
 | Run local backend integration tests | `npm run test:integration` |
 | Watch local backend integration tests | `npm run test:integration:headed` |
 | Run the fictional development frontend | `npm run dev` |
