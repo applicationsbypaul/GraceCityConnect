@@ -118,6 +118,8 @@ export function HouseholdCards({
                 key={index}
                 person={person}
                 isPrimary={index === 0}
+                isPair={people.length === 2}
+                onSelect={() => selectMember(index)}
                 position={getCardPosition(index, activeIndex, people.length)}
                 orbitAngle={
                   people.length > 2
@@ -194,6 +196,8 @@ export function HouseholdCards({
 type PersonPreviewCardProps = {
   person: Person
   isPrimary: boolean
+  isPair: boolean
+  onSelect: () => void
   position: 'active' | 'previous' | 'next' | 'hidden'
   orbitAngle: number
   disabled: boolean
@@ -203,6 +207,8 @@ type PersonPreviewCardProps = {
 function PersonPreviewCard({
   person,
   isPrimary,
+  isPair,
+  onSelect,
   position,
   orbitAngle,
   disabled,
@@ -213,8 +219,8 @@ function PersonPreviewCard({
       className="person-preview"
       data-position={position}
       style={{ '--orbit-angle': `${orbitAngle}deg` } as CSSProperties}
-      aria-hidden={position !== 'active' ? true : undefined}
-      inert={position !== 'active' ? true : undefined}
+      aria-hidden={!isPair && position !== 'active' ? true : undefined}
+      inert={!isPair && position !== 'active' ? true : undefined}
     >
       <div className="person-card-top">
         <span className="person-card-brand">
@@ -247,10 +253,11 @@ function PersonPreviewCard({
           type="button"
           className="outline"
           disabled={disabled}
-          onClick={onUpdate}
-          aria-label={'Update ' + nameOf(person)}
+          onClick={isPair && position !== 'active' ? onSelect : onUpdate}
+          aria-label={(isPair && position !== 'active' ? 'Select ' : 'Update ') + nameOf(person)}
         >
-          Update {person.first}
+          {isPair && position !== 'active' ? 'Select ' : 'Update '}
+          {person.first}
         </button>
       </div>
     </li>

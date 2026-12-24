@@ -1471,3 +1471,67 @@ footer {
     flex-wrap: wrap;
   }
 }
+
+.household-deck[data-depth='2'] .household-carousel {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+  padding: 12px 4px;
+  perspective: none;
+}
+.household-deck[data-depth='2'] .person-preview {
+  grid-area: auto;
+  width: 100%;
+  transform: translateY(16px) scale(0.94);
+  filter: saturate(0.75);
+  pointer-events: auto;
+}
+.household-deck[data-depth='2'] [data-position='active'] {
+  transform: translateY(0) scale(1);
+  border-color: #ba8b24;
+  box-shadow: 0 16px 30px #40272e24;
+  filter: none;
+}
+.household-deck[data-depth='2'] .person-preview:not([data-position='active']) button {
+  background: #faf6ed;
+  color: var(--burgundy);
+  border-color: #d7c3c3;
+}
+.household-deck[data-depth='1'] .deck-navigation {
+  margin-top: 0;
+}
+@media (max-width: 520px) {
+  .household-deck[data-depth='2'] .household-carousel {
+    gap: 6px;
+    padding: 8px 0;
+  }
+  .household-deck[data-depth='2'] .person-card-body {
+    padding: 38px 8px 14px;
+  }
+  .household-deck[data-depth='2'] .person-preview h3 {
+    font-size: 0.9rem;
+  }
+  .household-deck[data-depth='2'] .person-card-top {
+    height: 84px;
+  }
+  .household-deck[data-depth='2'] .person-avatar {
+    width: 54px;
+    height: 54px;
+    bottom: -24px;
+    font-size: 1rem;
+  }
+  .household-deck[data-depth='2'] .person-card-brand {
+    font-size: 0.45rem;
+    letter-spacing: 0;
+  }
+  .household-deck[data-depth='2'] .person-preview dd {
+    font-size: 0.72rem;
+  }
+  .household-deck[data-depth='2'] .person-preview dl {
+    padding: 10px 4px;
+  }
+  .household-deck[data-depth='2'] .person-card-body > button {
+    font-size: 0.75rem;
+    padding: 8px 4px;
+  }
+}

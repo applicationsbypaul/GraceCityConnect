@@ -45,6 +45,20 @@ test('a signed-in member creates one registration and expands it into a househol
   await expect(
     page.getByRole('button', { name: 'Add household members', exact: true }),
   ).toHaveCount(0)
+  const pair = page.getByRole('region', { name: 'Expanded Household', exact: true })
+  await expect(pair.locator('.household-deck')).toHaveAttribute('data-depth', '2')
+  await expect(pair.getByRole('heading', { level: 3 })).toHaveCount(2)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const firstCard = await pair.locator('.person-preview').first().boundingBox()
+  const secondCard = await pair.locator('.person-preview').last().boundingBox()
+  expect(firstCard!.x + firstCard!.width).toBeLessThanOrEqual(secondCard!.x)
+  await pair.getByRole('button', { name: 'Select Morgan Example', exact: true }).click()
+  await expect(pair.locator('[data-position="active"] h3')).toHaveText('Morgan Example')
+  await expect(
+    pair.getByRole('button', { name: 'Update Morgan Example', exact: true }),
+  ).toBeVisible()
+  await expect(pair.getByRole('heading', { level: 3 })).toHaveCount(2)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
 
 test('anonymous registrations with repeated primary emails stay separate and are flagged for administrators', async ({
